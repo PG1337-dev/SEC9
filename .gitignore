@@ -1,0 +1,24 @@
+# Rust / Cargo / WASM
+/target/
+crates/*/target/
+crates/crypto-wasm/pkg/
+extension/src/wasm/
+
+# Node / Extension
+node_modules/
+extension/node_modules/
+extension/dist/
+*.tsbuildinfo
+
+# Go
+relay/bin/
+relay/relay
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*.log
+.env
+.env.*
