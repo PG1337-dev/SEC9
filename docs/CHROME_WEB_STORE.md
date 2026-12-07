@@ -16,6 +16,7 @@ This builds `sec9-chrome-web-store.zip` with `manifest.json` at the archive root
 - **Category:** Communication
 - **Privacy Policy URL:** `https://pg1337-dev.github.io/SEC9/privacy.html`
 - **Homepage / Support URL:** `https://github.com/PG1337-dev/SEC9`
+- **Support / Donate Link:** `https://buymeacoffee.com/gpvspbn`
 
 ## 3. Privacy Practices Tab (Exact Answers)
 

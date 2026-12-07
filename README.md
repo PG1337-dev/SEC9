@@ -84,6 +84,12 @@ The default relay address is configured at build time via `VITE_DEFAULT_RELAY_UR
 
 ---
 
+## Support
+
+The blind relay runs on Fly.io out of my own pocket. If SEC9 was useful or made you smile, you can buy me a coffee here: https://buymeacoffee.com/gpvspbn
+
+---
+
 ## License
 
 MIT. Read it, break it, host your own relay.
