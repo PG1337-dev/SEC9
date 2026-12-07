@@ -191,8 +191,7 @@ export function InviteScreen({ state, store }: Props): JSX.Element {
                     color: 'var(--text-secondary)',
                   }}
                 >
-                  Send this token to your peer. Once accepted, the channel activates
-                  automatically.
+                  Peer pastes this token inside SEC9 → + INVITE → ACCEPT INVITE (not in Chrome address bar). Once accepted, the channel activates automatically.
                 </p>
               </CornerFrame>
             )}

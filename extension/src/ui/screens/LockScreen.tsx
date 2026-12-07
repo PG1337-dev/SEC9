@@ -85,7 +85,7 @@ export function LockScreen({ state, store }: Props): JSX.Element {
             marginBottom: '12px',
           }}
         >
-          {isNew ? 'INITIALIZE NEW VAULT' : 'UNLOCK LOCAL VAULT'}
+          {isNew ? 'INITIALIZE NEW VAULT' : 'VAULT LOCKED · ENTER PASSPHRASE'}
         </div>
 
         {errorText && <div class="error-banner">{errorText}</div>}

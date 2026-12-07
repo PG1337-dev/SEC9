@@ -21,10 +21,14 @@ export interface Preferences {
   relayUrl: string;
 }
 
+const ENV_DEFAULT_RELAY =
+  (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+    ?.VITE_DEFAULT_RELAY_URL?.trim() || 'ws://localhost:8080/ws';
+
 export const DEFAULT_PREFERENCES: Preferences = {
   theme: 'neon',
   soundEnabled: true,
-  relayUrl: 'ws://localhost:8080/ws',
+  relayUrl: ENV_DEFAULT_RELAY,
 };
 
 export interface VaultMeta {

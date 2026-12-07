@@ -106,6 +106,7 @@ export function SettingsScreen({ state, store }: Props): JSX.Element {
                 type="checkbox"
                 checked={state.preferences.soundEnabled}
                 onChange={() => store.toggleSound()}
+                style={{ accentColor: 'var(--accent)', cursor: 'pointer' }}
               />
               <span>ICQ Synth &ldquo;Uh-Oh!&rdquo;</span>
             </label>

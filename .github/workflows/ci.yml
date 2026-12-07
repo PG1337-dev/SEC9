@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  rust-and-wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: clippy, rustfmt
+      - name: Run Rust unit tests
+        run: cargo test --workspace
+      - name: Check Rust formatting & clippy
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets -- -D warnings
+      - name: Install wasm-pack & build WASM
+        run: |
+          curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+          cd crates/crypto-wasm && wasm-pack build --target web --out-name crypto_wasm --no-opt --out-dir ../../extension/src/wasm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crypto-wasm-pkg
+          path: extension/src/wasm
+
+  go-relay:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: relay
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+      - name: Vet & test with race detector
+        run: |
+          go vet ./...
+          go test -race -v ./...
+      - name: Build relay binary
+        run: go build -o bin/relay ./cmd/relay
+
+  extension:
+    needs: rust-and-wasm
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: crypto-wasm-pkg
+          path: extension/src/wasm
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
