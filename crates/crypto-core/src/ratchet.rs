@@ -30,7 +30,10 @@ const INFO_DR_MK: &[u8] = b"s9-v1-dr-mk";
 const INFO_INIT_BA: &[u8] = b"s9-v1-init-ba";
 
 /// Computes X25519 Diffie-Hellman and rejects the all-zero shared secret per RFC 7748.
-pub fn x25519_dh(secret_bytes: &[u8; 32], peer_public_bytes: &[u8; 32]) -> Result<[u8; 32], CryptoError> {
+pub fn x25519_dh(
+    secret_bytes: &[u8; 32],
+    peer_public_bytes: &[u8; 32],
+) -> Result<[u8; 32], CryptoError> {
     let secret = X25519StaticSecret::from(*secret_bytes);
     let peer_public = X25519PublicKey::from(*peer_public_bytes);
     let shared = secret.diffie_hellman(&peer_public);
@@ -65,7 +68,9 @@ fn kdf_rk(root_key: &[u8; 32], dh_out: &[u8; 32]) -> Result<([u8; 32], [u8; 32])
     Ok((new_rk, new_ck))
 }
 
-fn kdf_ck(chain_key: &[u8; 32]) -> Result<([u8; 32], [u8; 32], [u8; 12]), CryptoError> {
+type ChainStep = ([u8; 32], [u8; 32], [u8; 12]);
+
+fn kdf_ck(chain_key: &[u8; 32]) -> Result<ChainStep, CryptoError> {
     let mut mac_ck =
         <HmacSha256 as Mac>::new_from_slice(chain_key).map_err(|_| CryptoError::KdfError)?;
     mac_ck.update(&[0x02]);

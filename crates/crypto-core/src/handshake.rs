@@ -184,7 +184,11 @@ fn compute_kc_bob(kc_key: &[u8; 32], h_full: &[u8; 32]) -> Result<[u8; 32], Cryp
     Ok(out)
 }
 
-fn verify_kc_bob(kc_key: &[u8; 32], h_full: &[u8; 32], kc_bob: &[u8; 32]) -> Result<(), CryptoError> {
+fn verify_kc_bob(
+    kc_key: &[u8; 32],
+    h_full: &[u8; 32],
+    kc_bob: &[u8; 32],
+) -> Result<(), CryptoError> {
     let mut mac = <HmacSha256 as Mac>::new_from_slice(kc_key).map_err(|_| CryptoError::KdfError)?;
     mac.update(KC_BOB_LABEL);
     mac.update(h_full);

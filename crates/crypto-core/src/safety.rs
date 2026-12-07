@@ -34,12 +34,8 @@ impl SafetyNumber {
             format!("{:05}", raw % 100_000)
         });
 
-        let glyph_seed = u32::from_be_bytes([
-            expanded[48],
-            expanded[49],
-            expanded[50],
-            expanded[51],
-        ]);
+        let glyph_seed =
+            u32::from_be_bytes([expanded[48], expanded[49], expanded[50], expanded[51]]);
 
         Self { digits, glyph_seed }
     }

@@ -65,8 +65,8 @@ fn now_ms() -> u64 {
 }
 
 fn seal_session(vault_key: &VaultKey, session: &RatchetSession) -> Result<String, CryptoError> {
-    let mut json_bytes = serde_json::to_vec(session)
-        .map_err(|e| CryptoError::SerializationError(e.to_string()))?;
+    let mut json_bytes =
+        serde_json::to_vec(session).map_err(|e| CryptoError::SerializationError(e.to_string()))?;
     let mut rng = OsRng;
     let encrypted = vault::encrypt_record(
         vault_key,
@@ -103,8 +103,8 @@ fn seal_pending_invite(
     rdv_mailbox_id_hex: &str,
     pending: &PendingInvite,
 ) -> Result<String, CryptoError> {
-    let mut pending_json = serde_json::to_vec(pending)
-        .map_err(|e| CryptoError::SerializationError(e.to_string()))?;
+    let mut pending_json =
+        serde_json::to_vec(pending).map_err(|e| CryptoError::SerializationError(e.to_string()))?;
     let mut rng = OsRng;
     let encrypted = vault::encrypt_record(
         vault_key,
@@ -414,21 +414,25 @@ pub fn complete_invite(
             .as_ref()
             .ok_or_else(|| to_js_err(CryptoError::VaultLocked))?;
 
-        let pending = unseal_pending_invite(&rt.vault_key, rdv_mailbox_id_hex, pending_invite_blob_b64)
-            .map_err(to_js_err)?;
+        let pending =
+            unseal_pending_invite(&rt.vault_key, rdv_mailbox_id_hex, pending_invite_blob_b64)
+                .map_err(to_js_err)?;
 
         if now_ms() > pending.expires_at_ms {
             return Err(JsValue::from_str("invite expired"));
         }
 
-        let accept_payload = STANDARD
-            .decode(accept_payload_b64)
-            .map_err(|_| to_js_err(CryptoError::InvalidFormat("invalid base64 in accept_payload_b64")))?;
+        let accept_payload = STANDARD.decode(accept_payload_b64).map_err(|_| {
+            to_js_err(CryptoError::InvalidFormat(
+                "invalid base64 in accept_payload_b64",
+            ))
+        })?;
 
         let mut rng = OsRng;
-        let completed = handshake::complete_invite(&pending, &accept_payload, &mut rng)
-            .map_err(to_js_err)?;
-        let session_blob_b64 = seal_session(&rt.vault_key, &completed.session).map_err(to_js_err)?;
+        let completed =
+            handshake::complete_invite(&pending, &accept_payload, &mut rng).map_err(to_js_err)?;
+        let session_blob_b64 =
+            seal_session(&rt.vault_key, &completed.session).map_err(to_js_err)?;
 
         Ok(CompleteInviteResponse {
             session_id: completed.session.session_id.clone(),

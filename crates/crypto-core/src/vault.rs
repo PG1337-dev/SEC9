@@ -22,13 +22,8 @@ pub struct VaultKey([u8; 32]);
 impl VaultKey {
     /// Derives a 32-byte `VaultKey` from a passphrase and 16-byte salt using Argon2id.
     pub fn derive(passphrase: &str, salt: &[u8; VAULT_SALT_LEN]) -> Result<Self, CryptoError> {
-        let params = Params::new(
-            ARGON2_M_COST_KIB,
-            ARGON2_T_COST,
-            ARGON2_P_COST,
-            Some(32),
-        )
-        .map_err(|_| CryptoError::KdfError)?;
+        let params = Params::new(ARGON2_M_COST_KIB, ARGON2_T_COST, ARGON2_P_COST, Some(32))
+            .map_err(|_| CryptoError::KdfError)?;
 
         let argon2 = Argon2::new(Algorithm::Argon2id, Version::V0x13, params);
         let mut key = [0u8; 32];
