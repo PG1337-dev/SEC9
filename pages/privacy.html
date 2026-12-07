@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';" />
+  <title>SEC9 // Privacy Policy</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #0B0D14;
+      color: #E2E8F5;
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex;
+      justify-content: center;
+      padding: 36px 20px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .mono { font-family: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace; }
+    main {
+      width: 100%;
+      max-width: 640px;
+      background: #121622;
+      border: 1px solid #232B42;
+      padding: 32px;
+      border-radius: 3px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 18px;
+      letter-spacing: 0.12em;
+      color: #5CE1E6;
+    }
+    .meta {
+      font-size: 11px;
+      color: #566280;
+      margin-bottom: 24px;
+    }
+    h2 {
+      margin: 22px 0 8px;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      color: #E2E8F5;
+      text-transform: uppercase;
+    }
+    p, li {
+      font-size: 13.5px;
+      line-height: 1.6;
+      color: #B4C0DB;
+    }
+    ul { padding-left: 18px; margin: 8px 0; }
+    a { color: #5CE1E6; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .back {
+      display: inline-block;
+      margin-top: 24px;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 class="mono">SEC9 // PRIVACY POLICY</h1>
+    <div class="mono meta">Last updated: December 2026 · Open Source (MIT)</div>
+
+    <p>SEC9 is an open-source 1-to-1 end-to-end encrypted text messenger for the Chrome Side Panel. The entire source code is public at <a href="https://github.com/PG1337-dev/SEC9">github.com/PG1337-dev/SEC9</a>.</p>
+
+    <h2 class="mono">1. Data We Do Not Collect</h2>
+    <ul>
+      <li>No accounts, emails, phone numbers, usernames, or profile data.</li>
+      <li>No analytics, telemetry, crash reporting, ads, or third-party tracking scripts.</li>
+      <li>No plaintext messages, contact lists, or cryptographic keys are ever sent to any server.</li>
+    </ul>
+
+    <h2 class="mono">2. Local Storage</h2>
+    <p>All cryptographic keys, channel metadata, and chat history are stored strictly on your device in Chrome's local IndexedDB, encrypted with XChaCha20-Poly1305 using a key derived locally from your master passphrase (Argon2id). Closing the Side Panel or clicking Lock wipes keys from memory.</p>
+
+    <h2 class="mono">3. Blind Relay Network Traffic</h2>
+    <p>To deliver encrypted messages between two browsers, SEC9 connects over encrypted WebSocket (WSS) to a stateless Go blind relay (default: <code>wss://sec9-relay.fly.dev/ws</code>, or any self-hosted relay you configure in Settings).</p>
+    <ul>
+      <li>The relay has <strong>no database</strong> and cannot decrypt message payloads.</li>
+      <li>Encrypted envelopes for offline recipients are held temporarily in volatile RAM (up to 50 messages per anonymous mailbox ID, 24-hour TTL) and deleted immediately upon delivery acknowledgment or server restart.</li>
+      <li>As with any internet server, the relay transiently observes client IP addresses for connection rate limiting and abuse prevention. IP addresses are not written to disk or shared with third parties.</li>
+    </ul>
+
+    <h2 class="mono">4. Permissions</h2>
+    <p>SEC9 requests only the <code>sidePanel</code> permission to render the chat interface in Chrome's Side Panel. It requests zero host permissions and injects no content scripts into web pages.</p>
+
+    <h2 class="mono">5. Contact</h2>
+    <p>Questions or security reports can be opened on <a href="https://github.com/PG1337-dev/SEC9/issues">GitHub Issues</a>.</p>
+
+    <a class="mono back" href="./">← BACK TO SEC9</a>
+  </main>
+</body>
+</html>

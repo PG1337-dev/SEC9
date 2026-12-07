@@ -9,6 +9,7 @@ node_modules/
 extension/node_modules/
 extension/dist/
 *.tsbuildinfo
+*.zip
 
 # Go
 relay/bin/
