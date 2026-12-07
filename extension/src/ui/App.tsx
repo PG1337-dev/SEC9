@@ -22,12 +22,14 @@ export function App({ store = appStore }: AppProps): JSX.Element {
     });
     void store.bootstrap();
 
-    const handleBeforeUnload = () => {
+    const handleUnload = () => {
       store.dispose();
     };
-    window.addEventListener('beforeunload', handleBeforeUnload);
+    window.addEventListener('pagehide', handleUnload);
+    window.addEventListener('beforeunload', handleUnload);
     return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.removeEventListener('pagehide', handleUnload);
+      window.removeEventListener('beforeunload', handleUnload);
       unsub();
     };
   }, [store]);
