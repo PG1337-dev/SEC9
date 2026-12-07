@@ -18,7 +18,11 @@ import (
 func main() {
 	addr := os.Getenv("RELAY_ADDR")
 	if addr == "" {
-		addr = ":8080"
+		if port := strings.TrimSpace(os.Getenv("PORT")); port != "" {
+			addr = ":" + port
+		} else {
+			addr = ":8080"
+		}
 	}
 
 	var allowedOrigins []string
