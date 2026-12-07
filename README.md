@@ -1,89 +1,89 @@
 # SEC9
 
-Однажды мне захотелось написать мессенджер для двоих. Без стикеров, сторис, облачных бэкапов и загадочных корпоративных серверов, которые якобы ничего не читают, но всё почему-то помнят. Хотелось простого: боковая панель в Chrome, список контактов в духе старой доброй ICQ, звук «о-оу!» и криптография, за которую не стыдно перед параноиками.
+One afternoon I decided to write a messenger for two people. No stickers, no stories, no cloud backups, and no mysterious corporate servers that swear they read nothing while somehow remembering everything. I wanted something plain: a Chrome side panel, a contact list straight out of old ICQ, the little "uh-oh!" chime, and cryptography I wouldn't be embarrassed to show a paranoid friend.
 
-Так появился **SEC9**.
+That is how **SEC9** happened.
 
-Люди вообще склонны придумывать сложные механизмы, чтобы сказать друг другу «выходи через десять минут у метро». Здесь для этого используется постквантовый гибрид `ML-KEM-768 + X25519` на Rust, скомпилированный в WebAssembly. Такие дела.
-
----
-
-## Что это вообще такое
-
-SEC9 — открытый 1-на-1 текстовый мессенджер в формате Chrome Extension (Manifest V3).
-
-Код открыт целиком, протокол описан вслух, секретов от читателя нет. Работаем строго по принципу Керкгоффса: если система ломается от того, что кто-то прочитал исходники, значит, это плохая система.
-
-Коротко о внутренностях:
-
-- **Криптоядро (`crates/crypto-core` + `crates/crypto-wasm`)** написано на Rust и собирается в `.wasm` весом 343 КБ (154 КБ в gzip). Встроенный Web Crypto API в Chrome до сих пор не умеет ни `ML-KEM-768`, ни `Argon2id`, ни `XChaCha20-Poly1305`, ни принудительную очистку памяти через `zeroize`. Поэтому WebAssembly здесь не для красоты.
-- **Обмен ключами** происходит одношаговым токеном `s9://...`. Внутри нет никаких секретов — только публичные одноразовые ключи, подпись `Ed25519` (`verify_strict`) и хеш временного почтового ящика. Пересылаете токен другу где угодно, он вставляет его в расширение, и дальше включается Double Ratchet. Чтобы убедиться, что по дороге никто не влез посередине, сверяете 60-значный Safety Number (или 5×5 паттерн) голосом.
-- **Хранилище** живёт в IndexedDB, зашифрованное `XChaCha20-Poly1305` на ключе из `Argon2id` (`64 MiB`). Сам ключ лежит только в линейной памяти WASM. Закрыли панель или нажали `Lock` — ключи затёрлись. Отправка сообщений идёт через Atomic Outbox: пока состояние рэтчета и шифротекст не зафиксированы в одной транзакции, в сеть ничего не улетает.
-- **Сервер (`relay/`)** написан на Go и принципиально не имеет базы данных. Это слепой маршрутизатор: он видит только 32-байтный `mailbox_id = SHA256(read_cap)` и непрозрачные байты. Есть ограниченный RAM-буфер (50 сообщений на ящик, TTL 24 часа, общий потолок 64 МБ), чтобы сообщение дошло, когда собеседник откроет панель. Если сервер упадёт и поднимется снова, чат продолжится на тех же ключах.
-- **Интерфейс (`extension/`)** сделан на Preact + TypeScript + Vite. Фоновый Service Worker весит 271 байт и умеет ровно одну вещь — открывать Side Panel. Никаких `host_permissions`, никаких Content Scripts, никакого `innerHTML`. Внутри три темы (`Soft Neon`, `Matrix Green`, `E-Ink Mono`) и процедурный Web Audio синтезатор того самого «о-оу!», потому что тащить чужие mp3 в публичный репозиторий нехорошо.
+Human beings will build extraordinarily complicated machinery just to tell each other "meet me outside the subway in ten minutes." Here, that sentence travels under a post-quantum `ML-KEM-768 + X25519` hybrid written in Rust and compiled to WebAssembly. So it goes.
 
 ---
 
-## Честный разговор про безопасность
+## What It Actually Is
 
-В интернете любят писать «военный уровень шифрования». Мы так писать не будем.
+SEC9 is an open-source 1-to-1 text messenger built as a Chrome Extension (Manifest V3).
 
-Примитивы здесь стандартные и проверенные (`ml-kem`, `x25519-dalek`, `ed25519-dalek`, `chacha20poly1305`, `argon2`), **но независимого криптоаудита проект не проходил**. Если вам нужно спасать планету от рептилоидов, используйте Signal.
+All source code is public, and the protocol is written down in plain sight. We follow Kerckhoffs's principle: if a system breaks because someone read the repository, it was a bad system to begin with.
 
-Также SEC9 не спасёт вас от кейлоггера на заражённом ноутбуке, от человека, стоящего за спиной, и от анализа сетевых метаданных (релей не знает, что вы пишете, но видит IP и время пакетов). Все допущения и ограничения честно выписаны в [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md). Такие дела.
+The moving parts:
+
+- **Crypto Core (`crates/crypto-core` + `crates/crypto-wasm`)**: Written in Rust and compiled to a 343 KB `.wasm` module (154 KB gzipped). Chrome's built-in Web Crypto API still does not offer `ML-KEM-768`, `Argon2id`, `XChaCha20-Poly1305`, or deterministic memory wiping via `zeroize`. WebAssembly is doing real work here.
+- **Key Exchange**: A single-step `s9://...` invite token. There are no secrets inside it, only ephemeral public keys, an `Ed25519` signature (`verify_strict`), and the hash of a one-time rendezvous mailbox. Send the token through any channel, your friend pastes it into the extension, and a Double Ratchet session starts. To make sure nobody meddled in transit, compare the 60-digit Safety Number (or the 5x5 glyph) once out-of-band.
+- **Local Vault**: Chat history and ratchet state live in IndexedDB, encrypted with `XChaCha20-Poly1305` under a key derived by `Argon2id` (`64 MiB`). That vault key stays strictly inside WASM linear memory. Close the panel or hit `Lock`, and the keys are zeroized. Outgoing messages use an Atomic Outbox: nothing hits the network until the updated ratchet state and ciphertext are committed in a single IndexedDB transaction.
+- **Blind Relay (`relay/`)**: A small Go server with no database at all. It routes opaque bytes by `mailbox_id = SHA256(read_cap)` and checks read capabilities before accepting `ACK` frames. A bounded RAM ring buffer (50 messages per mailbox, 24h TTL, 64 MB global cap) holds ciphertext while a peer has their panel closed. If the server crashes and restarts, both sides reconnect and keep talking on the same keys.
+- **Extension UI (`extension/`)**: Preact, TypeScript, and Vite. The background service worker is 271 bytes long and does exactly one thing: open the Side Panel. Zero `host_permissions`, no Content Scripts, no `innerHTML`. Comes with three themes (`Soft Neon`, `Matrix Green`, `E-Ink Mono`) and a procedural Web Audio "uh-oh!" synth, because bundling someone else's copyrighted `.mp3` in a public repo is bad manners.
 
 ---
 
-## Структура репозитория
+## An Honest Word About Security
+
+People on the internet love to promise "military-grade encryption." We will not do that here.
+
+The primitives are standard and widely studied (`ml-kem`, `x25519-dalek`, `ed25519-dalek`, `chacha20poly1305`, `argon2`), **but this project has never had an independent cryptographic audit**. If your life depends on operational security, use Signal.
+
+SEC9 also will not protect you from a keylogger on a compromised laptop, a stranger reading over your shoulder, or network traffic analysis (the relay cannot read your text, though it can see IP addresses and packet timing). Every assumption and non-goal is written down in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md). So it goes.
+
+---
+
+## Repository Layout
 
 ```text
 SEC9/
 ├── crates/
-│   ├── crypto-core/     # Чистый Rust: PQ-handshake, Double Ratchet, Vault, Safety Number
-│   └── crypto-wasm/     # Тонкий wasm-bindgen фасад (ключи не покидают WASM)
+│   ├── crypto-core/     # Pure Rust: PQ handshake, Double Ratchet, Vault, Safety Number
+│   └── crypto-wasm/     # Thin wasm-bindgen facade (private keys never leave WASM)
 ├── extension/           # Chrome Extension MV3 (Side Panel, Preact + TS + Vite)
 ├── relay/               # Go Blind Relay (WSS/WS, ringbuf, ratelimit, Dockerfile)
 ├── docs/                # ARCHITECTURE.md, PROTOCOL.md, THREAT_MODEL.md, SECURITY.md
-└── Makefile             # Сборка и тесты одной командой
+└── Makefile             # Build and test targets
 ```
 
 ---
 
-## Как запустить локально за минуту
+## Run Locally in One Minute
 
-Понадобятся Rust (`wasm32-unknown-unknown` + `wasm-pack`), Go и Node.js.
+You will need Rust (`wasm32-unknown-unknown` target + `wasm-pack`), Go, and Node.js.
 
 ```bash
-# 1. Прогнать все тесты (Rust + Go с -race + Vitest)
+# 1. Run all test suites (Rust + Go with -race + Vitest)
 make test
 
-# 2. Собрать WASM, Chrome-расширение и Go-релей
+# 2. Build WASM, Chrome extension, and Go relay
 make build
 
-# 3. Поднять локальный Go-релей на ws://localhost:8080/ws
+# 3. Start the local Go relay on ws://localhost:8080/ws
 make run-relay
 ```
 
-Дальше в Chrome:
-1. Откройте `chrome://extensions` и включите **Developer mode**.
-2. Нажмите **Load unpacked** и выберите папку `extension/dist`.
-3. Кликните по иконке **SEC9** — откроется боковая панель.
+Then in Chrome:
+1. Open `chrome://extensions` and enable **Developer mode**.
+2. Click **Load unpacked** and select `extension/dist`.
+3. Click the **SEC9** icon to open the Side Panel.
 
-Чтобы проверить переписку в одиночку, загрузите `extension/dist` во второй профиль Chrome. В первом профиле нажмите `+ INVITE → GENERATE INVITE TOKEN`, во втором — `+ INVITE → ACCEPT INVITE` и вставьте токен. Через секунду можно писать.
+To test a 1-to-1 chat by yourself, load `extension/dist` in a second Chrome profile. In the first profile click `+ INVITE -> GENERATE INVITE TOKEN`, in the second click `+ INVITE -> ACCEPT INVITE`, paste the token, and start typing.
 
-Адрес релея по умолчанию задаётся через `VITE_DEFAULT_RELAY_URL` при сборке (по умолчанию `ws://localhost:8080/ws`), а поменять его на свой сервер можно в любой момент прямо в `Settings`.
-
----
-
-## Документация
-
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — схема компонентов, MV3 и Atomic Outbox
-- [docs/PROTOCOL.md](docs/PROTOCOL.md) — бинарные транскрипты, HKDF-метки, Double Ratchet и wire-протокол
-- [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) — модель угроз STRIDE и границы v1
-- [docs/SECURITY.md](docs/SECURITY.md) — политика безопасности
+The default relay address is configured at build time via `VITE_DEFAULT_RELAY_URL` (defaults to `ws://localhost:8080/ws`), and anyone can point the extension at their own self-hosted relay in `Settings`.
 
 ---
 
-## Лицензия
+## Documentation
 
-MIT. Берите, читайте, ломайте, поднимайте свой релей.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - system components, MV3 design, and Atomic Outbox
+- [docs/PROTOCOL.md](docs/PROTOCOL.md) - canonical binary transcripts, HKDF labels, Double Ratchet, and relay wire protocol
+- [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) - STRIDE threat model and explicit v1 non-goals
+- [docs/SECURITY.md](docs/SECURITY.md) - security policy and audit disclaimer
+
+---
+
+## License
+
+MIT. Read it, break it, host your own relay.
