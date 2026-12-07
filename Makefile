@@ -3,7 +3,7 @@
 all: build
 
 wasm:
-	cd crates/crypto-wasm && wasm-pack build --target web --out-dir ../../extension/src/wasm
+	cd crates/crypto-wasm && wasm-pack build --target web --out-name crypto_wasm --no-opt --out-dir ../../extension/src/wasm
 
 extension: wasm
 	cd extension && npm run build
