@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:;" />
+  <title>SEC9 // Zero-Knowledge 1-to-1 Messenger</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #0B0D14;
+      color: #E2E8F5;
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .mono {
+      font-family: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .card {
+      width: 100%;
+      max-width: 520px;
+      background: #121622;
+      border: 1px solid #232B42;
+      padding: 28px;
+      position: relative;
+      border-radius: 3px;
+    }
+    .corner {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      pointer-events: none;
+    }
+    .tl { top: -1px; left: -1px; border-top: 2px solid #5CE1E6; border-left: 2px solid #5CE1E6; }
+    .tr { top: -1px; right: -1px; border-top: 2px solid #5CE1E6; border-right: 2px solid #5CE1E6; }
+    .bl { bottom: -1px; left: -1px; border-bottom: 2px solid #5CE1E6; border-left: 2px solid #5CE1E6; }
+    .br { bottom: -1px; right: -1px; border-bottom: 2px solid #5CE1E6; border-right: 2px solid #5CE1E6; }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: #E2E8F5;
+    }
+    .subtitle {
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      color: #8B97B5;
+      margin-bottom: 22px;
+    }
+    p {
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: #B4C0DB;
+      margin: 0 0 16px;
+    }
+    .token-box {
+      background: #0B0D14;
+      border: 1px solid #323D5C;
+      padding: 12px 14px;
+      font-size: 12px;
+      color: #5CE1E6;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .btn {
+      display: inline-block;
+      width: 100%;
+      padding: 11px 16px;
+      background: #5CE1E6;
+      color: #0B0D14;
+      border: 0;
+      border-radius: 2px;
+      font-weight: 700;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-align: center;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .btn:hover { background: #7EE9ED; }
+    .btn-ghost {
+      background: #1A2032;
+      color: #E2E8F5;
+      border: 1px solid #323D5C;
+      margin-top: 10px;
+    }
+    .btn-ghost:hover { background: #232B42; }
+    .steps {
+      margin: 18px 0 0;
+      padding: 14px 16px;
+      background: #0E121C;
+      border-left: 2px solid #A78BFA;
+      font-size: 12px;
+      line-height: 1.65;
+      color: #8B97B5;
+    }
+    .steps strong { color: #E2E8F5; }
+    .specs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 18px 0;
+    }
+    .spec {
+      background: #0E121C;
+      border: 1px solid #232B42;
+      padding: 10px 12px;
+    }
+    .spec-k { font-size: 9.5px; letter-spacing: 0.1em; color: #566280; margin-bottom: 4px; }
+    .spec-v { font-size: 11.5px; color: #5CE1E6; }
+    .footer {
+      margin-top: 20px;
+      padding-top: 14px;
+      border-top: 1px solid #232B42;
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: #566280;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <span class="corner tl"></span><span class="corner tr"></span>
+    <span class="corner bl"></span><span class="corner br"></span>
+
+    <div class="brand">
+      <svg width="20" height="20" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+        <rect x="6.25" y="0.9" width="1.5" height="3.7" rx="0.4" fill="#5CE1E6"/>
+        <rect x="6.25" y="0.9" width="1.5" height="3.7" rx="0.4" fill="#5CE1E6" fill-opacity="0.88" transform="rotate(45 7 7)"/>
+        <rect x="6.25" y="0.9" width="1.5" height="3.7" rx="0.4" fill="#5CE1E6" fill-opacity="0.88" transform="rotate(90 7 7)"/>
+        <rect x="6.25" y="0.9" width="1.5" height="3.7" rx="0.4" fill="#5CE1E6" fill-opacity="0.88" transform="rotate(135 7 7)"/>
+        <rect x="6.25" y="0.9" width="1.5" height="3.7" rx="0.4" fill="#5CE1E6" fill-opacity="0.88" transform="rotate(180 7 7)"/>
+        <rect x="6.25" y="0.9" width="1.5" height="3.7" rx="0.4" fill="#5CE1E6" fill-opacity="0.88" transform="rotate(225 7 7)"/>
+        <rect x="6.25" y="0.9" width="1.5" height="3.7" rx="0.4" fill="#5CE1E6" fill-opacity="0.88" transform="rotate(270 7 7)"/>
+        <rect x="6.25" y="0.9" width="1.5" height="3.7" rx="0.4" fill="#5CE1E6" fill-opacity="0.88" transform="rotate(315 7 7)"/>
+        <circle cx="7" cy="7" r="1.55" fill="#0B0D14" stroke="#5CE1E6" stroke-width="1"/>
+      </svg>
+      <span class="mono brand-title">SEC9</span>
+    </div>
+    <div class="mono subtitle">ML-KEM-768 + X25519 · RUST/WASM · ZERO-KNOWLEDGE SIDE PANEL</div>
+
+    <!-- Invite Mode (when opened with #s9://...) -->
+    <section id="invite-view" class="hidden">
+      <p>You received a single-use post-quantum channel invite. The fragment after <span class="mono">#</span> stays strictly in your browser and is never sent to GitHub Pages.</p>
+      <div class="mono token-box">
+        <span id="token-preview">s9://…</span>
+        <span id="token-size" style="color:#8B97B5;"></span>
+      </div>
+      <button id="copy-btn" class="mono btn" type="button">COPY INVITE TOKEN</button>
+      <div class="steps">
+        <strong>How to accept:</strong><br/>
+        1. Open the <strong>SEC9</strong> Chrome Side Panel.<br/>
+        2. Click <strong>+ INVITE → ACCEPT INVITE</strong>.<br/>
+        3. Paste the token and compare the 60-digit <strong>Safety Number</strong> once connected.
+      </div>
+      <a class="mono btn btn-ghost" href="https://github.com/PG1337-dev/SEC9">DON'T HAVE SEC9? GET IT ON GITHUB</a>
+    </section>
+
+    <!-- Default Landing Mode -->
+    <section id="landing-view">
+      <p>Minimalist 1-to-1 encrypted text messenger in a Chrome Side Panel. Built with a Rust → WebAssembly crypto core, Double Ratchet sessions, and a stateless Go blind relay with no database.</p>
+      <div class="specs mono">
+        <div class="spec"><div class="spec-k">HANDSHAKE</div><div class="spec-v">ML-KEM-768 + X25519</div></div>
+        <div class="spec"><div class="spec-k">SESSION</div><div class="spec-v">Double Ratchet + AEAD</div></div>
+        <div class="spec"><div class="spec-k">LOCAL VAULT</div><div class="spec-v">Argon2id + XChaCha20</div></div>
+        <div class="spec"><div class="spec-k">RELAY</div><div class="spec-v">Stateless Go · No DB</div></div>
+      </div>
+      <a class="mono btn" href="https://github.com/PG1337-dev/SEC9">VIEW SOURCE &amp; INSTALL GUIDE ON GITHUB</a>
+    </section>
+
+    <div class="mono footer">
+      <span>KERCKHOFFS'S PRINCIPLE · MIT</span>
+      <span>NO TRACKERS · NO CDN</span>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const rawHash = window.location.hash ? decodeURIComponent(window.location.hash.slice(1)).trim() : '';
+      if (!rawHash.startsWith('s9://') || rawHash.length < 24) return;
+
+      // Scrub the URL fragment from browser history immediately
+      try {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      } catch (_) {}
+
+      const landing = document.getElementById('landing-view');
+      const invite = document.getElementById('invite-view');
+      const preview = document.getElementById('token-preview');
+      const sizeEl = document.getElementById('token-size');
+      const copyBtn = document.getElementById('copy-btn');
+
+      const body = rawHash.slice(5);
+      preview.textContent = 's9://' + body.slice(0, 6) + '…' + body.slice(-6);
+      sizeEl.textContent = (new TextEncoder().encode(rawHash).length / 1024).toFixed(1) + ' KB';
+
+      landing.classList.add('hidden');
+      invite.classList.remove('hidden');
+
+      copyBtn.addEventListener('click', function () {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(rawHash).then(function () {
+            copyBtn.textContent = 'COPIED TO CLIPBOARD ✓';
+            setTimeout(function () { copyBtn.textContent = 'COPY INVITE TOKEN'; }, 2000);
+          });
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
