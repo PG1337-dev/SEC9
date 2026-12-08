@@ -74,9 +74,7 @@ describe('invite-utils', () => {
 
   it('builds shareable web link with token strictly in URL fragment', () => {
     const token = `s9://${'AbCdEf0123_-'.repeat(6)}`;
-    expect(buildInviteWebLink(`  ${token}  `)).toBe(
-      `https://pg1337-dev.github.io/SEC9/#${token}`,
-    );
+    expect(buildInviteWebLink(`  ${token}  `)).toBe(`https://sec9.app/#${token}`);
   });
 
   it('extracts s9:// token from raw input or web link and rejects javascript: / garbage', () => {

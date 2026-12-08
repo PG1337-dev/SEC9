@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:;" />
-  <title>SEC9 // Zero-Knowledge 1-to-1 Messenger</title>
+  <title>SEC9 — Post-Quantum 1-to-1 Messenger</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -17,7 +17,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 24px;
+      padding: 28px 20px;
       -webkit-font-smoothing: antialiased;
     }
     .mono {
@@ -26,10 +26,10 @@
     }
     .card {
       width: 100%;
-      max-width: 520px;
+      max-width: 580px;
       background: #121622;
       border: 1px solid #232B42;
-      padding: 28px;
+      padding: 32px;
       position: relative;
       border-radius: 3px;
     }
@@ -46,14 +46,29 @@
     .brand {
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 10px;
       margin-bottom: 6px;
     }
+    .brand-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
     .brand-title {
-      font-size: 16px;
+      font-size: 18px;
       font-weight: 700;
       letter-spacing: 0.16em;
       color: #E2E8F5;
+    }
+    .tag {
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      color: #5CE1E6;
+      border: 1px solid #232B42;
+      background: #0E121C;
+      padding: 3px 8px;
+      border-radius: 2px;
     }
     .subtitle {
       font-size: 11px;
@@ -62,11 +77,19 @@
       margin-bottom: 22px;
     }
     p {
-      font-size: 13.5px;
-      line-height: 1.55;
+      font-size: 14px;
+      line-height: 1.62;
       color: #B4C0DB;
-      margin: 0 0 16px;
+      margin: 0 0 14px;
     }
+    .story {
+      border-left: 2px solid #A78BFA;
+      background: #0E121C;
+      padding: 14px 16px;
+      margin: 18px 0 20px;
+    }
+    .story p:last-child { margin-bottom: 0; }
+    .story em { color: #E2E8F5; font-style: normal; }
     .token-box {
       background: #0B0D14;
       border: 1px solid #323D5C;
@@ -82,7 +105,7 @@
     .btn {
       display: inline-block;
       width: 100%;
-      padding: 11px 16px;
+      padding: 12px 16px;
       background: #5CE1E6;
       color: #0B0D14;
       border: 0;
@@ -107,7 +130,7 @@
       padding: 14px 16px;
       background: #0E121C;
       border-left: 2px solid #A78BFA;
-      font-size: 12px;
+      font-size: 12.5px;
       line-height: 1.65;
       color: #8B97B5;
     }
@@ -116,7 +139,7 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 8px;
-      margin: 18px 0;
+      margin: 18px 0 20px;
     }
     .spec {
       background: #0E121C;
@@ -126,15 +149,23 @@
     .spec-k { font-size: 9.5px; letter-spacing: 0.1em; color: #566280; margin-bottom: 4px; }
     .spec-v { font-size: 11.5px; color: #5CE1E6; }
     .footer {
-      margin-top: 20px;
+      margin-top: 22px;
       padding-top: 14px;
       border-top: 1px solid #232B42;
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
+      gap: 8px;
       font-size: 10px;
       color: #566280;
     }
+    .footer a { color: #8B97B5; text-decoration: none; }
+    .footer a:hover { color: #5CE1E6; }
     .hidden { display: none; }
+    @media (max-width: 480px) {
+      .card { padding: 22px 18px; }
+      .specs { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
@@ -143,24 +174,27 @@
     <span class="corner bl"></span><span class="corner br"></span>
 
     <div class="brand">
-      <svg width="20" height="20" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-        <rect x="6.25" y="0.9" width="1.5" height="3.7" rx="0.4" fill="#5CE1E6"/>
-        <rect x="6.25" y="0.9" width="1.5" height="3.7" rx="0.4" fill="#5CE1E6" fill-opacity="0.88" transform="rotate(45 7 7)"/>
-        <rect x="6.25" y="0.9" width="1.5" height="3.7" rx="0.4" fill="#5CE1E6" fill-opacity="0.88" transform="rotate(90 7 7)"/>
-        <rect x="6.25" y="0.9" width="1.5" height="3.7" rx="0.4" fill="#5CE1E6" fill-opacity="0.88" transform="rotate(135 7 7)"/>
-        <rect x="6.25" y="0.9" width="1.5" height="3.7" rx="0.4" fill="#5CE1E6" fill-opacity="0.88" transform="rotate(180 7 7)"/>
-        <rect x="6.25" y="0.9" width="1.5" height="3.7" rx="0.4" fill="#5CE1E6" fill-opacity="0.88" transform="rotate(225 7 7)"/>
-        <rect x="6.25" y="0.9" width="1.5" height="3.7" rx="0.4" fill="#5CE1E6" fill-opacity="0.88" transform="rotate(270 7 7)"/>
-        <rect x="6.25" y="0.9" width="1.5" height="3.7" rx="0.4" fill="#5CE1E6" fill-opacity="0.88" transform="rotate(315 7 7)"/>
-        <circle cx="7" cy="7" r="1.55" fill="#0B0D14" stroke="#5CE1E6" stroke-width="1"/>
-      </svg>
-      <span class="mono brand-title">SEC9</span>
+      <div class="brand-left">
+        <svg width="20" height="20" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+          <rect x="6.25" y="0.9" width="1.5" height="3.7" rx="0.4" fill="#5CE1E6"/>
+          <rect x="6.25" y="0.9" width="1.5" height="3.7" rx="0.4" fill="#5CE1E6" fill-opacity="0.88" transform="rotate(45 7 7)"/>
+          <rect x="6.25" y="0.9" width="1.5" height="3.7" rx="0.4" fill="#5CE1E6" fill-opacity="0.88" transform="rotate(90 7 7)"/>
+          <rect x="6.25" y="0.9" width="1.5" height="3.7" rx="0.4" fill="#5CE1E6" fill-opacity="0.88" transform="rotate(135 7 7)"/>
+          <rect x="6.25" y="0.9" width="1.5" height="3.7" rx="0.4" fill="#5CE1E6" fill-opacity="0.88" transform="rotate(180 7 7)"/>
+          <rect x="6.25" y="0.9" width="1.5" height="3.7" rx="0.4" fill="#5CE1E6" fill-opacity="0.88" transform="rotate(225 7 7)"/>
+          <rect x="6.25" y="0.9" width="1.5" height="3.7" rx="0.4" fill="#5CE1E6" fill-opacity="0.88" transform="rotate(270 7 7)"/>
+          <rect x="6.25" y="0.9" width="1.5" height="3.7" rx="0.4" fill="#5CE1E6" fill-opacity="0.88" transform="rotate(315 7 7)"/>
+          <circle cx="7" cy="7" r="1.55" fill="#0B0D14" stroke="#5CE1E6" stroke-width="1"/>
+        </svg>
+        <span class="mono brand-title">SEC9</span>
+      </div>
+      <span class="mono tag">OPEN SOURCE · MIT</span>
     </div>
     <div class="mono subtitle">ML-KEM-768 + X25519 · RUST/WASM · ZERO-KNOWLEDGE SIDE PANEL</div>
 
-    <!-- Invite Mode (when opened with #s9://...) -->
+    <!-- Invite Mode (when opened with https://sec9.app/#s9://...) -->
     <section id="invite-view" class="hidden">
-      <p>You received a single-use post-quantum channel invite. The fragment after <span class="mono">#</span> stays strictly in your browser and is never sent to GitHub Pages.</p>
+      <p>Someone invited you to an encrypted 1-to-1 channel. Everything after <span class="mono">#</span> stays strictly inside your browser and never touches a server.</p>
       <div class="mono token-box">
         <span id="token-preview">s9://…</span>
         <span id="token-size" style="color:#8B97B5;"></span>
@@ -169,30 +203,39 @@
       <div class="steps">
         <strong>How to accept:</strong><br/>
         1. Open the <strong>SEC9</strong> Chrome Side Panel.<br/>
-        2. Click <strong>+ INVITE → ACCEPT INVITE</strong>.<br/>
-        3. Paste the token and compare the 60-digit <strong>Safety Number</strong> once connected.
+        2. Click <strong>+ INVITE → ACCEPT INVITE</strong> and paste the token.<br/>
+        3. Compare the 60-digit <strong>Safety Number</strong> once out-of-band.
       </div>
       <a class="mono btn btn-ghost" href="https://chromewebstore.google.com/detail/sec9/gjpcccppcipohjflkepojichaclloahh">INSTALL SEC9 FROM CHROME WEB STORE</a>
-      <p id="mobile-note" class="hidden" style="margin-top:12px;font-size:11.5px;color:#F4B860;">Note: Chrome Extensions currently run on desktop Chrome only. A dedicated mobile PWA is planned for v0.3.</p>
+      <p id="mobile-note" class="hidden" style="margin-top:12px;font-size:11.5px;color:#F4B860;">Desktop Chrome only for now. A standalone mobile PWA on a dedicated subdomain is planned for v0.3.</p>
     </section>
 
     <!-- Default Landing Mode -->
     <section id="landing-view">
-      <p>Minimalist 1-to-1 encrypted text messenger in a Chrome Side Panel. Built with a Rust → WebAssembly crypto core, Double Ratchet sessions, and a stateless Go blind relay with no database.</p>
+      <div class="story">
+        <p>One afternoon I wanted a messenger for two people. No stickers, no cloud backups, and no corporate servers that swear they read nothing while somehow remembering everything. Just a Chrome side panel, an old ICQ contact list, the little "uh-oh!" chime, and keys that stay on your own machine.</p>
+        <p>Human beings will build extraordinarily complicated machinery just to say <em>"meet me outside the subway in ten minutes."</em> Here, that sentence travels under a post-quantum <em>ML-KEM-768 + X25519</em> hybrid compiled from Rust to WebAssembly. So it goes.</p>
+      </div>
+
       <div class="specs mono">
         <div class="spec"><div class="spec-k">HANDSHAKE</div><div class="spec-v">ML-KEM-768 + X25519</div></div>
-        <div class="spec"><div class="spec-k">SESSION</div><div class="spec-v">Double Ratchet + AEAD</div></div>
+        <div class="spec"><div class="spec-k">SESSION</div><div class="spec-v">Double Ratchet · AEAD</div></div>
         <div class="spec"><div class="spec-k">LOCAL VAULT</div><div class="spec-v">Argon2id + XChaCha20</div></div>
-        <div class="spec"><div class="spec-k">RELAY</div><div class="spec-v">Stateless Go · No DB</div></div>
+        <div class="spec"><div class="spec-k">BLIND RELAY</div><div class="spec-v">Stateless Go · No DB</div></div>
       </div>
+
       <a class="mono btn" href="https://chromewebstore.google.com/detail/sec9/gjpcccppcipohjflkepojichaclloahh">INSTALL FROM CHROME WEB STORE</a>
-      <a class="mono btn btn-ghost" href="https://github.com/PG1337-dev/SEC9">VIEW SOURCE &amp; PROTOCOL DOCS ON GITHUB</a>
-      <p id="mobile-landing-note" class="hidden" style="margin-top:12px;font-size:11.5px;color:#F4B860;">Desktop Chrome only for now — mobile PWA on a dedicated domain is planned for v0.3.</p>
+      <a class="mono btn btn-ghost" href="https://github.com/PG1337-dev/SEC9">READ THE CODE &amp; PROTOCOL ON GITHUB</a>
+      <p id="mobile-landing-note" class="hidden" style="margin-top:12px;font-size:11.5px;color:#F4B860;">Desktop Chrome only for now. A standalone mobile PWA on a dedicated subdomain is planned for v0.3.</p>
     </section>
 
     <div class="mono footer">
-      <span>KERCKHOFFS'S PRINCIPLE · MIT</span>
-      <span><a href="./privacy.html" style="color:#8B97B5;text-decoration:none;">PRIVACY</a> · <a href="https://buymeacoffee.com/gpvspbn" style="color:#5CE1E6;text-decoration:none;">BUY ME A COFFEE</a></span>
+      <span>KERCKHOFFS'S PRINCIPLE · NO AUDIT YET</span>
+      <span>
+        <a href="./privacy.html">PRIVACY</a> ·
+        <a href="https://github.com/PG1337-dev/SEC9/blob/main/docs/THREAT_MODEL.md">THREAT MODEL</a> ·
+        <a href="https://buymeacoffee.com/gpvspbn" style="color:#5CE1E6;">COFFEE</a>
+      </span>
     </div>
   </main>
 
@@ -209,7 +252,6 @@
       const rawHash = window.location.hash ? decodeURIComponent(window.location.hash.slice(1)).trim() : '';
       if (!rawHash.startsWith('s9://') || rawHash.length < 24) return;
 
-      // Scrub the URL fragment from browser history immediately
       try {
         window.history.replaceState(null, '', window.location.pathname + window.location.search);
       } catch (_) {}

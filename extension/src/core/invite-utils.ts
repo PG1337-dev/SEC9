@@ -1,5 +1,5 @@
 const INVITE_PREFIX = 's9://';
-const INVITE_WEB_BASE = 'https://pg1337-dev.github.io/SEC9/#';
+const INVITE_WEB_BASE = 'https://sec9.app/#';
 const BASE64URL_RE = /^[A-Za-z0-9_-]+={0,2}$/;
 const STRICT_INVITE_RE = /^s9:\/\/[A-Za-z0-9_-]+={0,2}$/;
 

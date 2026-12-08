@@ -27,7 +27,7 @@ const ABOUT_LINKS = [
   },
   {
     label: 'PRIVACY POLICY',
-    href: 'https://pg1337-dev.github.io/SEC9/privacy.html',
+    href: 'https://sec9.app/privacy.html',
   },
   {
     label: 'PROTOCOL & THREAT MODEL',

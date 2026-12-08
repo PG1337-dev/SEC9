@@ -80,7 +80,7 @@
     <p>All cryptographic keys, channel metadata, and chat history are stored strictly on your device in Chrome's local IndexedDB, encrypted with XChaCha20-Poly1305 using a key derived locally from your master passphrase (Argon2id). Closing the Side Panel or clicking Lock wipes keys from memory.</p>
 
     <h2 class="mono">3. Blind Relay Network Traffic</h2>
-    <p>To deliver encrypted messages between two browsers, SEC9 connects over encrypted WebSocket (WSS) to a stateless Go blind relay (default: <code>wss://sec9-relay.fly.dev/ws</code>, or any self-hosted relay you configure in Settings).</p>
+    <p>To deliver encrypted messages between two browsers, SEC9 connects over encrypted WebSocket (WSS) to a stateless Go blind relay (default: <code>wss://relay.sec9.app/ws</code>, or any self-hosted relay you configure in Settings).</p>
     <ul>
       <li>The relay has <strong>no database</strong> and cannot decrypt message payloads.</li>
       <li>Encrypted envelopes for offline recipients are held temporarily in volatile RAM (up to 50 messages per anonymous mailbox ID, 24-hour TTL) and deleted immediately upon delivery acknowledgment or server restart.</li>
