@@ -1,5 +1,5 @@
 import type { JSX } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { formatRatchetCount, formatSafetyGroups } from '../../core/invite-utils';
 import type { AppState, AppStore } from '../../core/store';
 import { CornerFrame } from '../components/CornerFrame';
@@ -12,9 +12,28 @@ interface Props {
 }
 
 export function VerifyScreen({ state, store }: Props): JSX.Element {
-  const [confirmBurn, setConfirmBurn] = useState(false);
-
   const session = state.sessions.find((s) => s.sessionId === state.activeSessionId) ?? null;
+
+  const [confirmBurn, setConfirmBurn] = useState(false);
+  const [aliasDraft, setAliasDraft] = useState(session?.alias ?? '');
+  const [savedAlias, setSavedAlias] = useState(false);
+
+  useEffect(() => {
+    setAliasDraft(session?.alias ?? '');
+  }, [session?.sessionId, session?.alias]);
+
+  // Reset burn confirmation on Esc before global Esc navigates back
+  useEffect(() => {
+    if (!confirmBurn) return;
+    const handleEsc = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        setConfirmBurn(false);
+      }
+    };
+    window.addEventListener('keydown', handleEsc, true);
+    return () => window.removeEventListener('keydown', handleEsc, true);
+  }, [confirmBurn]);
 
   if (!session) {
     return (
@@ -27,6 +46,15 @@ export function VerifyScreen({ state, store }: Props): JSX.Element {
   }
 
   const safetyGroups = formatSafetyGroups(session.safetyDigits);
+
+  const handleSaveAlias = async (ev: Event) => {
+    ev.preventDefault();
+    const ok = await store.renameChannel(session.sessionId, aliasDraft);
+    if (ok) {
+      setSavedAlias(true);
+      setTimeout(() => setSavedAlias(false), 1800);
+    }
+  };
 
   const handleBurn = async () => {
     if (!confirmBurn) {
@@ -117,6 +145,45 @@ export function VerifyScreen({ state, store }: Props): JSX.Element {
             {session.verified ? 'REVOKE VERIFICATION' : 'MARK AS VERIFIED'}
           </button>
         </CornerFrame>
+
+        <form
+          onSubmit={handleSaveAlias}
+          style={{
+            padding: '10px 12px',
+            background: 'var(--bg-surface)',
+            border: '1px solid var(--border-subtle)',
+            borderRadius: '3px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px',
+          }}
+        >
+          <label class="field-label" for="local-callsign" style={{ marginBottom: 0 }}>
+            LOCAL CALLSIGN
+          </label>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <input
+              id="local-callsign"
+              class="input"
+              type="text"
+              maxLength={48}
+              value={aliasDraft}
+              onInput={(e) => {
+                setAliasDraft((e.target as HTMLInputElement).value);
+                if (savedAlias) setSavedAlias(false);
+              }}
+              placeholder="Contact callsign…"
+            />
+            <button
+              type="submit"
+              class="btn btn-primary"
+              disabled={aliasDraft.trim().length === 0 || aliasDraft.trim() === session.alias}
+              style={{ flexShrink: 0 }}
+            >
+              {savedAlias ? 'SAVED ✓' : 'SAVE'}
+            </button>
+          </div>
+        </form>
 
         <div
           style={{

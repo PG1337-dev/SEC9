@@ -1,5 +1,5 @@
 import type { JSX } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { formatRemainingTtl } from '../../core/invite-utils';
 import type { AppState, AppStore } from '../../core/store';
 import { GearIcon, LockIcon, Sec9Flower, SpeakerIcon } from '../components/Icons';
@@ -11,6 +11,8 @@ interface Props {
 
 export function ChannelsScreen({ state, store }: Props): JSX.Element {
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [copiedInviteId, setCopiedInviteId] = useState<string | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
   const totalCount = state.sessions.length + state.pendingInvites.length;
 
   useEffect(() => {
@@ -19,6 +21,46 @@ export function ChannelsScreen({ state, store }: Props): JSX.Element {
     const id = setInterval(() => setNowMs(Date.now()), 10_000);
     return () => clearInterval(id);
   }, [state.pendingInvites.length]);
+
+  useEffect(() => {
+    const handleArrowNav = (ev: KeyboardEvent) => {
+      if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
+      const container = listRef.current;
+      if (!container) return;
+
+      const rows = Array.from(
+        container.querySelectorAll<HTMLButtonElement>('button.channel-row'),
+      );
+      if (rows.length === 0) return;
+
+      ev.preventDefault();
+      const activeIdx = rows.indexOf(document.activeElement as HTMLButtonElement);
+      const nextIdx =
+        ev.key === 'ArrowDown'
+          ? activeIdx < 0
+            ? 0
+            : (activeIdx + 1) % rows.length
+          : activeIdx <= 0
+            ? rows.length - 1
+            : activeIdx - 1;
+      rows[nextIdx].focus();
+    };
+
+    window.addEventListener('keydown', handleArrowNav);
+    return () => window.removeEventListener('keydown', handleArrowNav);
+  }, []);
+
+  const handleCopyPending = async (inviteId: string, token: string) => {
+    try {
+      await navigator.clipboard.writeText(token);
+      setCopiedInviteId(inviteId);
+      setTimeout(() => {
+        setCopiedInviteId((prev) => (prev === inviteId ? null : prev));
+      }, 1800);
+    } catch {
+      // Clipboard API may be blocked in non-focused contexts
+    }
+  };
 
   const relayDotClass =
     state.relayStatus === 'connected'
@@ -109,7 +151,7 @@ export function ChannelsScreen({ state, store }: Props): JSX.Element {
             </button>
           </div>
         ) : (
-          <div>
+          <div ref={listRef}>
             {state.sessions.map((session) => (
               <button
                 key={session.sessionId}
@@ -140,31 +182,49 @@ export function ChannelsScreen({ state, store }: Props): JSX.Element {
               </button>
             ))}
 
-            {state.pendingInvites.map((invite) => (
-              <div key={invite.id} class="channel-row" style={{ cursor: 'default' }}>
-                <div class="channel-main">
-                  <div class="channel-top">
-                    <Sec9Flower size={14} pending />
-                    <span class="channel-alias">{invite.alias}</span>
+            {state.pendingInvites.map((invite) => {
+              const expired = nowMs > invite.expiresAtMs;
+              return (
+                <div key={invite.id} class="channel-row" style={{ cursor: 'default' }}>
+                  <div class="channel-main">
+                    <div class="channel-top">
+                      <Sec9Flower size={14} pending={!expired} active={false} />
+                      <span class="channel-alias">{invite.alias}</span>
+                    </div>
+                    <div class="channel-preview">
+                      {expired
+                        ? 'Invite expired · Generate a new one'
+                        : `TTL: ${formatRemainingTtl(invite.expiresAtMs, nowMs)} · Awaiting peer accept`}
+                    </div>
                   </div>
-                  <div class="channel-preview">
-                    TTL: {formatRemainingTtl(invite.expiresAtMs, nowMs)} · Awaiting peer accept
-                  </div>
-                </div>
 
-                <div class="channel-right">
-                  <span class="badge badge-pending">PENDING HANDSHAKE</span>
-                  <button
-                    type="button"
-                    class="btn"
-                    style={{ padding: '2px 6px', fontSize: '10px' }}
-                    onClick={() => void store.cancelPendingInvite(invite.id)}
-                  >
-                    CANCEL
-                  </button>
+                  <div class="channel-right">
+                    <span class={`badge ${expired ? 'badge-expired' : 'badge-pending'}`}>
+                      {expired ? 'EXPIRED' : 'PENDING HANDSHAKE'}
+                    </span>
+                    <div style={{ display: 'flex', gap: '4px' }}>
+                      <button
+                        type="button"
+                        class="btn"
+                        disabled={expired}
+                        style={{ padding: '2px 6px', fontSize: '10px' }}
+                        onClick={() => void handleCopyPending(invite.id, invite.inviteToken)}
+                      >
+                        {copiedInviteId === invite.id ? 'COPIED ✓' : 'COPY'}
+                      </button>
+                      <button
+                        type="button"
+                        class="btn"
+                        style={{ padding: '2px 6px', fontSize: '10px' }}
+                        onClick={() => void store.cancelPendingInvite(invite.id)}
+                      >
+                        CANCEL
+                      </button>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </main>

@@ -1,5 +1,5 @@
 import type { JSX } from 'preact';
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { MIN_PASSPHRASE_LENGTH, type AppState, type AppStore } from '../../core/store';
 import { CornerFrame } from '../components/CornerFrame';
 import { Sec9Flower } from '../components/Icons';
@@ -13,6 +13,7 @@ export function LockScreen({ state, store }: Props): JSX.Element {
   const [passphrase, setPassphrase] = useState('');
   const [confirmPassphrase, setConfirmPassphrase] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
+  const passphraseRef = useRef<HTMLInputElement | null>(null);
 
   const isNew = !state.hasExistingVault;
 
@@ -23,10 +24,12 @@ export function LockScreen({ state, store }: Props): JSX.Element {
 
     if (passphrase.length < MIN_PASSPHRASE_LENGTH) {
       setLocalError(`Passphrase must be at least ${MIN_PASSPHRASE_LENGTH} characters.`);
+      passphraseRef.current?.focus();
       return;
     }
     if (isNew && passphrase !== confirmPassphrase) {
       setLocalError('Passphrases do not match.');
+      passphraseRef.current?.focus();
       return;
     }
 
@@ -34,6 +37,8 @@ export function LockScreen({ state, store }: Props): JSX.Element {
     if (ok) {
       setPassphrase('');
       setConfirmPassphrase('');
+    } else {
+      passphraseRef.current?.focus();
     }
   };
 
@@ -97,6 +102,7 @@ export function LockScreen({ state, store }: Props): JSX.Element {
             </label>
             <input
               id="vault-passphrase"
+              ref={passphraseRef}
               class="input"
               type="password"
               autocomplete={isNew ? 'new-password' : 'current-password'}

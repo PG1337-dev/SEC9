@@ -1,6 +1,10 @@
 import type { JSX } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
-import { formatCompactInvite, formatRemainingTtl } from '../../core/invite-utils';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import {
+  buildInviteWebLink,
+  formatCompactInvite,
+  formatRemainingTtl,
+} from '../../core/invite-utils';
 import type { AppState, AppStore } from '../../core/store';
 import type { PendingInvite } from '../../core/types';
 import { CornerFrame } from '../components/CornerFrame';
@@ -14,11 +18,23 @@ export function InviteScreen({ state, store }: Props): JSX.Element {
   const [tab, setTab] = useState<'create' | 'accept'>('create');
   const [createAlias, setCreateAlias] = useState('');
   const [createdInvite, setCreatedInvite] = useState<PendingInvite | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copiedToken, setCopiedToken] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const [acceptToken, setAcceptToken] = useState('');
   const [acceptAlias, setAcceptAlias] = useState('');
+
+  const createAliasRef = useRef<HTMLInputElement | null>(null);
+  const acceptTokenRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    if (tab === 'create') {
+      createAliasRef.current?.focus();
+    } else {
+      acceptTokenRef.current?.focus();
+    }
+  }, [tab]);
 
   useEffect(() => {
     if (!createdInvite) return;
@@ -41,16 +57,28 @@ export function InviteScreen({ state, store }: Props): JSX.Element {
     const pending = await store.createInvite(createAlias);
     if (pending) {
       setCreatedInvite(pending);
-      setCopied(false);
+      setCopiedToken(false);
+      setCopiedLink(false);
     }
   };
 
-  const handleCopy = async () => {
+  const handleCopyToken = async () => {
     if (!createdInvite) return;
     try {
       await navigator.clipboard.writeText(createdInvite.inviteToken);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setCopiedToken(true);
+      setTimeout(() => setCopiedToken(false), 1800);
+    } catch {
+      // Clipboard API may be blocked in non-focused contexts
+    }
+  };
+
+  const handleCopyWebLink = async () => {
+    if (!createdInvite) return;
+    try {
+      await navigator.clipboard.writeText(buildInviteWebLink(createdInvite.inviteToken));
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 1800);
     } catch {
       // Clipboard API may be blocked in non-focused contexts
     }
@@ -121,12 +149,14 @@ export function InviteScreen({ state, store }: Props): JSX.Element {
                 </label>
                 <input
                   id="create-alias"
+                  ref={createAliasRef}
                   class="input"
                   type="text"
                   placeholder="e.g. MOTOKO, BATOU…"
                   value={createAlias}
                   onInput={(e) => setCreateAlias((e.target as HTMLInputElement).value)}
                   disabled={state.busy}
+                  autoFocus
                 />
               </div>
 
@@ -175,14 +205,22 @@ export function InviteScreen({ state, store }: Props): JSX.Element {
                   {formatCompactInvite(createdInvite.inviteToken)}
                 </div>
 
-                <button
-                  type="button"
-                  class="btn btn-primary"
-                  style={{ width: '100%' }}
-                  onClick={() => void handleCopy()}
-                >
-                  {copied ? 'COPIED TO CLIPBOARD ✓' : 'COPY INVITE'}
-                </button>
+                <div class="invite-btn-grid">
+                  <button
+                    type="button"
+                    class="btn btn-primary"
+                    onClick={() => void handleCopyToken()}
+                  >
+                    {copiedToken ? 'COPIED ✓' : 'COPY TOKEN'}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn"
+                    onClick={() => void handleCopyWebLink()}
+                  >
+                    {copiedLink ? 'COPIED ✓' : 'COPY WEB LINK'}
+                  </button>
+                </div>
 
                 <p
                   style={{
@@ -191,7 +229,8 @@ export function InviteScreen({ state, store }: Props): JSX.Element {
                     color: 'var(--text-secondary)',
                   }}
                 >
-                  Peer pastes this token inside SEC9 → + INVITE → ACCEPT INVITE (not in Chrome address bar). Once accepted, the channel activates automatically.
+                  Send this token or web link to your peer. Once accepted, the channel activates
+                  automatically.
                 </p>
               </CornerFrame>
             )}
@@ -207,11 +246,13 @@ export function InviteScreen({ state, store }: Props): JSX.Element {
               </label>
               <textarea
                 id="accept-token"
+                ref={acceptTokenRef}
                 class="textarea"
-                placeholder="Paste s9://… token here"
+                placeholder="Paste s9://… token or sec9 web link…"
                 value={acceptToken}
                 onInput={(e) => setAcceptToken((e.target as HTMLTextAreaElement).value)}
                 disabled={state.busy}
+                autoFocus
               />
             </div>
 

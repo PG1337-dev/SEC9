@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildInviteWebLink,
   deriveMailboxIdHex,
+  extractInviteToken,
   formatCompactInvite,
   formatRatchetCount,
   formatRemainingTtl,
@@ -68,5 +70,32 @@ describe('invite-utils', () => {
     expect(validateRelayUrl('http://localhost:8080/ws').valid).toBe(false);
     expect(validateRelayUrl('').valid).toBe(false);
     expect(validateRelayUrl('not-a-url').valid).toBe(false);
+  });
+
+  it('builds shareable web link with token strictly in URL fragment', () => {
+    const token = `s9://${'AbCdEf0123_-'.repeat(6)}`;
+    expect(buildInviteWebLink(`  ${token}  `)).toBe(
+      `https://pg1337-dev.github.io/SEC9/#${token}`,
+    );
+  });
+
+  it('extracts s9:// token from raw input or web link and rejects javascript: / garbage', () => {
+    const token = `s9://${'7xK9abcDEF_-1234'.repeat(4)}`;
+    const webLink = `https://pg1337-dev.github.io/SEC9/#${token}`;
+
+    expect(extractInviteToken(`  ${token}  `)).toBe(token);
+    expect(extractInviteToken(webLink)).toBe(token);
+    expect(parseInviteToken(extractInviteToken(webLink)).valid).toBe(true);
+
+    // Rejects javascript: URI even if it contains #s9://
+    const jsAttack = `javascript:alert(1)#${token}`;
+    expect(extractInviteToken(jsAttack)).toBe(jsAttack);
+    expect(parseInviteToken(extractInviteToken(jsAttack)).valid).toBe(false);
+
+    // Rejects arbitrary garbage
+    expect(parseInviteToken(extractInviteToken('not-a-valid-invite')).valid).toBe(false);
+    expect(parseInviteToken(extractInviteToken('https://pg1337-dev.github.io/SEC9/')).valid).toBe(
+      false,
+    );
   });
 });

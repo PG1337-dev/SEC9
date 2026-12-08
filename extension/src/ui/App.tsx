@@ -13,6 +13,12 @@ interface AppProps {
   store?: AppStore;
 }
 
+function isEditableElement(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable;
+}
+
 export function App({ store = appStore }: AppProps): JSX.Element {
   const [state, setState] = useState<AppState>(() => store.getState());
 
@@ -25,12 +31,70 @@ export function App({ store = appStore }: AppProps): JSX.Element {
     const handleUnload = () => {
       store.dispose();
     };
-    window.addEventListener('pagehide', handleUnload);
     window.addEventListener('beforeunload', handleUnload);
+    window.addEventListener('pagehide', handleUnload);
     return () => {
-      window.removeEventListener('pagehide', handleUnload);
       window.removeEventListener('beforeunload', handleUnload);
+      window.removeEventListener('pagehide', handleUnload);
       unsub();
+    };
+  }, [store]);
+
+  useEffect(() => {
+    const handleGlobalKeyDown = (ev: KeyboardEvent) => {
+      const current = store.getState();
+
+      // Cmd/Ctrl + Shift + L -> Lock vault immediately (never blocked)
+      if ((ev.metaKey || ev.ctrlKey) && ev.shiftKey && ev.key.toLowerCase() === 'l') {
+        if (current.vaultUnlocked) {
+          ev.preventDefault();
+          store.lockVault();
+        }
+        return;
+      }
+
+      if (!current.vaultUnlocked) return;
+
+      // Cmd/Ctrl + K -> Invite screen
+      if ((ev.metaKey || ev.ctrlKey) && !ev.shiftKey && ev.key.toLowerCase() === 'k') {
+        ev.preventDefault();
+        store.navigate('invite', null);
+        return;
+      }
+
+      // N on channels (when not typing in an input) -> Invite screen
+      if (
+        current.screen === 'channels' &&
+        !ev.metaKey &&
+        !ev.ctrlKey &&
+        !ev.altKey &&
+        ev.key.toLowerCase() === 'n' &&
+        !isEditableElement(ev.target)
+      ) {
+        ev.preventDefault();
+        store.navigate('invite', null);
+        return;
+      }
+
+      // Esc -> Back navigation (respects local Esc handlers via defaultPrevented)
+      if (ev.key === 'Escape' && !ev.defaultPrevented) {
+        if (current.screen === 'verify' && current.activeSessionId) {
+          ev.preventDefault();
+          store.navigate('chat', current.activeSessionId);
+        } else if (
+          current.screen === 'chat' ||
+          current.screen === 'invite' ||
+          current.screen === 'settings'
+        ) {
+          ev.preventDefault();
+          store.navigate('channels', null);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleGlobalKeyDown);
     };
   }, [store]);
 

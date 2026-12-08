@@ -1,6 +1,7 @@
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { validateRelayUrl } from '../../core/invite-utils';
+import { getExtensionVersion } from '../../core/platform';
 import type { AppState, AppStore } from '../../core/store';
 import type { ThemeId } from '../../core/types';
 
@@ -15,10 +16,32 @@ const THEMES: Array<{ id: ThemeId; name: string; desc: string }> = [
   { id: 'eink', name: 'E-Ink Mono', desc: 'Paper contrast · Zero glow' },
 ];
 
+const ABOUT_LINKS = [
+  {
+    label: 'SOURCE CODE (GITHUB)',
+    href: 'https://github.com/PG1337-dev/SEC9',
+  },
+  {
+    label: 'CHROME WEB STORE',
+    href: 'https://chromewebstore.google.com/detail/sec9/gjpcccppcipohjflkepojichaclloahh',
+  },
+  {
+    label: 'PRIVACY POLICY',
+    href: 'https://pg1337-dev.github.io/SEC9/privacy.html',
+  },
+  {
+    label: 'PROTOCOL & THREAT MODEL',
+    href: 'https://github.com/PG1337-dev/SEC9/blob/main/docs/THREAT_MODEL.md',
+  },
+] as const;
+
 export function SettingsScreen({ state, store }: Props): JSX.Element {
   const [relayUrl, setRelayUrl] = useState(state.preferences.relayUrl);
   const [relayError, setRelayError] = useState<string | null>(null);
   const [savedRelay, setSavedRelay] = useState(false);
+  const [copiedId, setCopiedId] = useState(false);
+
+  const version = getExtensionVersion();
 
   const handleSaveRelay = async (ev: Event) => {
     ev.preventDefault();
@@ -33,6 +56,17 @@ export function SettingsScreen({ state, store }: Props): JSX.Element {
       setRelayUrl(check.normalized);
       setSavedRelay(true);
       setTimeout(() => setSavedRelay(false), 1800);
+    }
+  };
+
+  const handleCopyIdentity = async () => {
+    if (!state.identityPubHex) return;
+    try {
+      await navigator.clipboard.writeText(state.identityPubHex);
+      setCopiedId(true);
+      setTimeout(() => setCopiedId(false), 1800);
+    } catch {
+      // Clipboard API may be blocked in non-focused contexts
     }
   };
 
@@ -106,7 +140,6 @@ export function SettingsScreen({ state, store }: Props): JSX.Element {
                 type="checkbox"
                 checked={state.preferences.soundEnabled}
                 onChange={() => store.toggleSound()}
-                style={{ accentColor: 'var(--accent)', cursor: 'pointer' }}
               />
               <span>ICQ Synth &ldquo;Uh-Oh!&rdquo;</span>
             </label>
@@ -149,17 +182,98 @@ export function SettingsScreen({ state, store }: Props): JSX.Element {
           </form>
         </section>
 
-        <section
-          style={{
-            marginTop: 'auto',
-            paddingTop: '10px',
-            borderTop: '1px solid var(--border-subtle)',
-            fontSize: '10px',
-            color: 'var(--text-muted)',
-          }}
-        >
-          <div>IDENTITY: {state.identityPubHex ? `${state.identityPubHex.slice(0, 20)}…` : 'LOCKED'}</div>
-          <div>HOTKEY: CMD/CTRL + SHIFT + L TO LOCK VAULT</div>
+        <section class="about-card" aria-label="About SEC9">
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px',
+            }}
+          >
+            <span
+              style={{
+                fontSize: '10px',
+                fontWeight: 700,
+                letterSpacing: '0.1em',
+                color: 'var(--accent)',
+              }}
+            >
+              ABOUT // SEC9
+            </span>
+            <span style={{ fontSize: '10px', color: 'var(--text-primary)', fontWeight: 700 }}>
+              SEC9 v{version}
+            </span>
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px',
+              fontSize: '10px',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              IDENTITY:{' '}
+              <span style={{ color: 'var(--text-primary)' }}>
+                {state.identityPubHex ? `${state.identityPubHex.slice(0, 16)}…` : 'LOCKED'}
+              </span>
+            </span>
+            {state.identityPubHex && (
+              <button
+                type="button"
+                class="btn"
+                style={{ padding: '2px 7px', fontSize: '9px' }}
+                onClick={() => void handleCopyIdentity()}
+                title="Copy full Ed25519 identity public key"
+              >
+                {copiedId ? 'COPIED ✓' : 'COPY'}
+              </button>
+            )}
+          </div>
+
+          <div class="about-links">
+            {ABOUT_LINKS.map((link) => (
+              <a
+                key={link.href}
+                class="about-link"
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span>{link.label}</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+            ))}
+          </div>
+
+          <a
+            class="btn"
+            href="https://buymeacoffee.com/gpvspbn"
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ width: '100%', textDecoration: 'none' }}
+          >
+            SUPPORT DEVELOPMENT · COFFEE ↗
+          </a>
+
+          <div
+            style={{
+              fontSize: '9px',
+              color: 'var(--text-muted)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '3px',
+              paddingTop: '4px',
+              borderTop: '1px solid var(--border-subtle)',
+            }}
+          >
+            <div>ESC Back · ↑↓ Channels · ⌘⇧L Lock · ⌘K Invite</div>
+            <div>No independent cryptographic audit yet.</div>
+          </div>
         </section>
       </main>
     </>

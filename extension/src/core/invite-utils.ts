@@ -1,5 +1,7 @@
 const INVITE_PREFIX = 's9://';
+const INVITE_WEB_BASE = 'https://pg1337-dev.github.io/SEC9/#';
 const BASE64URL_RE = /^[A-Za-z0-9_-]+={0,2}$/;
+const STRICT_INVITE_RE = /^s9:\/\/[A-Za-z0-9_-]+={0,2}$/;
 
 // Minimum binary invite size: version(1) + rdv(32) + ik(32) + ek(32) + mlkem(1184) + sig(64) = 1345 bytes
 // Base64url length for 1345 bytes is ~1794 chars. We allow a small floor for tests while rejecting garbage.
@@ -16,6 +18,43 @@ export interface InviteValidationResult {
   valid: boolean;
   parsed?: ParsedInvite;
   error?: string;
+}
+
+/**
+ * Builds a shareable SEC9 web landing link containing the invite token strictly
+ * in the URL fragment (`#s9://...`) so it is never sent to any web server.
+ */
+export function buildInviteWebLink(token: string): string {
+  const trimmed = token.trim();
+  return `${INVITE_WEB_BASE}${trimmed}`;
+}
+
+/**
+ * Extracts a raw `s9://...` token from either direct token input or a full
+ * `https://.../#s9://...` web link. Pure string/URL parsing — never fetches.
+ */
+export function extractInviteToken(rawInput: string): string {
+  const trimmed = rawInput.trim();
+  if (!trimmed) return '';
+
+  if (trimmed.startsWith(INVITE_PREFIX)) {
+    return trimmed;
+  }
+
+  // Only parse http(s) URLs; reject javascript:, data:, file:, etc.
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      const fragment = parsed.hash.startsWith('#') ? parsed.hash.slice(1).trim() : '';
+      if (STRICT_INVITE_RE.test(fragment)) {
+        return fragment;
+      }
+    } catch {
+      return trimmed;
+    }
+  }
+
+  return trimmed;
 }
 
 /**

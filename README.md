@@ -4,6 +4,8 @@ One afternoon I decided to write a messenger for two people. No stickers, no sto
 
 That is how **SEC9** happened.
 
+👉 **[Install SEC9 from the Chrome Web Store](https://chromewebstore.google.com/detail/sec9/gjpcccppcipohjflkepojichaclloahh)** · **[Landing & Invite Helper](https://pg1337-dev.github.io/SEC9/)**
+
 Human beings will build extraordinarily complicated machinery just to tell each other "meet me outside the subway in ten minutes." Here, that sentence travels under a post-quantum `ML-KEM-768 + X25519` hybrid written in Rust and compiled to WebAssembly. So it goes.
 
 ---

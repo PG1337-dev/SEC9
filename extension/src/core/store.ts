@@ -1,5 +1,6 @@
 import {
   deriveMailboxIdHex,
+  extractInviteToken,
   parseInviteToken,
   validateRelayUrl,
 } from './invite-utils';
@@ -9,6 +10,7 @@ import {
   type ActivityLockController,
   type SingleWriterHandle,
 } from './lock-guard';
+import { clearUnreadBadge, setUnreadBadge } from './platform';
 import { RelayClient, type RelayIncomingMsg } from './relay-client';
 import { playUhOh } from './sound';
 import {
@@ -105,9 +107,24 @@ export class AppStore {
 
   private setState(patch: Partial<AppState>): void {
     this.state = { ...this.state, ...patch };
+    if ('sessions' in patch || 'vaultUnlocked' in patch) {
+      this.syncUnreadBadge();
+    }
     for (const listener of this.listeners) {
       listener();
     }
+  }
+
+  private syncUnreadBadge(): void {
+    if (!this.state.vaultUnlocked) {
+      clearUnreadBadge();
+      return;
+    }
+    let total = 0;
+    for (const s of this.state.sessions) {
+      total += Math.max(0, s.unreadCount);
+    }
+    setUnreadBadge(total);
   }
 
   /**
@@ -259,6 +276,7 @@ export class AppStore {
     }
 
     wasmBridge.lockVault();
+    clearUnreadBadge();
 
     this.setState({
       vaultUnlocked: false,
@@ -400,7 +418,8 @@ export class AppStore {
   async acceptInvite(inviteToken: string, aliasInput: string): Promise<ChannelSession | null> {
     if (!this.state.vaultUnlocked) return null;
 
-    const validation = parseInviteToken(inviteToken);
+    const extracted = extractInviteToken(inviteToken);
+    const validation = parseInviteToken(extracted);
     if (!validation.valid || !validation.parsed) {
       this.setState({ error: validation.error ?? 'Invalid invite token.' });
       return null;
@@ -797,6 +816,27 @@ export class AppStore {
     });
   }
 
+  async renameChannel(sessionId: string, newAlias: string): Promise<boolean> {
+    if (!this.state.vaultUnlocked) return false;
+    const trimmed = newAlias.trim().replace(/[\r\n]+/g, ' ').slice(0, 48).trim();
+    if (!trimmed) return false;
+
+    return this.withSessionLock(sessionId, async () => {
+      if (!this.state.vaultUnlocked) return false;
+      const target = this.state.sessions.find((s) => s.sessionId === sessionId);
+      if (!target) return false;
+
+      const updated: ChannelSession = { ...target, alias: trimmed };
+      await this.db.saveSession(updated);
+      this.setState({
+        sessions: this.state.sessions.map((s) =>
+          s.sessionId === sessionId ? updated : s,
+        ),
+      });
+      return true;
+    });
+  }
+
   async burnChannel(sessionId: string): Promise<void> {
     await this.withSessionLock(sessionId, async () => {
       const target = this.state.sessions.find((s) => s.sessionId === sessionId);
@@ -856,6 +896,7 @@ export class AppStore {
   }
 
   dispose(): void {
+    clearUnreadBadge();
     this.lockVault();
     this.singleWriterLock?.release();
     this.singleWriterLock = null;

@@ -172,7 +172,8 @@
         2. Click <strong>+ INVITE → ACCEPT INVITE</strong>.<br/>
         3. Paste the token and compare the 60-digit <strong>Safety Number</strong> once connected.
       </div>
-      <a class="mono btn btn-ghost" href="https://github.com/PG1337-dev/SEC9">DON'T HAVE SEC9? GET IT ON GITHUB</a>
+      <a class="mono btn btn-ghost" href="https://chromewebstore.google.com/detail/sec9/gjpcccppcipohjflkepojichaclloahh">INSTALL SEC9 FROM CHROME WEB STORE</a>
+      <p id="mobile-note" class="hidden" style="margin-top:12px;font-size:11.5px;color:#F4B860;">Note: Chrome Extensions currently run on desktop Chrome only. A dedicated mobile PWA is planned for v0.3.</p>
     </section>
 
     <!-- Default Landing Mode -->
@@ -184,7 +185,9 @@
         <div class="spec"><div class="spec-k">LOCAL VAULT</div><div class="spec-v">Argon2id + XChaCha20</div></div>
         <div class="spec"><div class="spec-k">RELAY</div><div class="spec-v">Stateless Go · No DB</div></div>
       </div>
-      <a class="mono btn" href="https://github.com/PG1337-dev/SEC9">VIEW SOURCE &amp; INSTALL GUIDE ON GITHUB</a>
+      <a class="mono btn" href="https://chromewebstore.google.com/detail/sec9/gjpcccppcipohjflkepojichaclloahh">INSTALL FROM CHROME WEB STORE</a>
+      <a class="mono btn btn-ghost" href="https://github.com/PG1337-dev/SEC9">VIEW SOURCE &amp; PROTOCOL DOCS ON GITHUB</a>
+      <p id="mobile-landing-note" class="hidden" style="margin-top:12px;font-size:11.5px;color:#F4B860;">Desktop Chrome only for now — mobile PWA on a dedicated domain is planned for v0.3.</p>
     </section>
 
     <div class="mono footer">
@@ -195,6 +198,14 @@
 
   <script>
     (function () {
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+      if (isMobile) {
+        const m1 = document.getElementById('mobile-note');
+        const m2 = document.getElementById('mobile-landing-note');
+        if (m1) m1.classList.remove('hidden');
+        if (m2) m2.classList.remove('hidden');
+      }
+
       const rawHash = window.location.hash ? decodeURIComponent(window.location.hash.slice(1)).trim() : '';
       if (!rawHash.startsWith('s9://') || rawHash.length < 24) return;
 
