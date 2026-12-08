@@ -2,6 +2,9 @@ import { defineConfig } from 'vite';
 import { resolve } from 'path';
 
 export default defineConfig({
+  resolve: {
+    dedupe: ['preact', 'preact/hooks', 'preact/jsx-runtime'],
+  },
   esbuild: {
     jsx: 'automatic',
     jsxImportSource: 'preact',
