@@ -1,10 +1,12 @@
 # SEC9
 
+[![CI](https://github.com/PG1337-dev/SEC9/actions/workflows/ci.yml/badge.svg)](https://github.com/PG1337-dev/SEC9/actions/workflows/ci.yml)
+
 One afternoon I decided to write a messenger for two people. No stickers, no stories, no cloud backups, and no mysterious corporate servers that swear they read nothing while somehow remembering everything. I wanted something plain: a Chrome side panel, a contact list straight out of old ICQ, the little "uh-oh!" chime, and cryptography I wouldn't be embarrassed to show a paranoid friend.
 
 That is how **SEC9** happened.
 
-👉 **[Install SEC9 from the Chrome Web Store](https://chromewebstore.google.com/detail/sec9/gjpcccppcipohjflkepojichaclloahh)** · **[sec9.app](https://sec9.app)**
+👉 **[Install SEC9 from the Chrome Web Store](https://chromewebstore.google.com/detail/sec9/gjpcccppcipohjflkepojichaclloahh)** · **[Mobile PWA (chat.sec9.app)](https://chat.sec9.app)** · **[sec9.app](https://sec9.app)**
 
 Human beings will build extraordinarily complicated machinery just to tell each other "meet me outside the subway in ten minutes." Here, that sentence travels under a post-quantum `ML-KEM-768 + X25519` hybrid written in Rust and compiled to WebAssembly. So it goes.
 

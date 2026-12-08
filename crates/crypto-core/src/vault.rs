@@ -139,7 +139,9 @@ fn derive_biometric_kek(prf_secret: &[u8], prf_salt: &[u8]) -> Result<VaultKey, 
 fn build_bio_wrap_aad(credential_id_b64: &str) -> Result<Vec<u8>, CryptoError> {
     let trimmed = credential_id_b64.trim();
     if trimmed.is_empty() {
-        return Err(CryptoError::InvalidFormat("credential_id_b64 must not be empty"));
+        return Err(CryptoError::InvalidFormat(
+            "credential_id_b64 must not be empty",
+        ));
     }
     let mut aad = Vec::with_capacity(BIO_WRAP_AAD_PREFIX.len() + trimmed.len());
     aad.extend_from_slice(BIO_WRAP_AAD_PREFIX.as_bytes());

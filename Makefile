@@ -1,4 +1,4 @@
-.PHONY: all wasm extension pwa relay test test-rust test-go test-fe build zip-cws run-relay clean
+.PHONY: all wasm extension pwa relay test test-rust test-go test-fe e2e build zip-cws run-relay clean
 
 all: build
 
@@ -30,6 +30,9 @@ test-go:
 
 test-fe:
 	npm test
+
+e2e: build
+	npm run test:e2e
 
 test: test-rust test-go test-fe
 

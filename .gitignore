@@ -17,6 +17,10 @@ apps/pwa/dist/
 relay/bin/
 relay/relay
 
+# Playwright E2E
+test-results/
+playwright-report/
+
 # OS / Editor
 .DS_Store
 .vscode/

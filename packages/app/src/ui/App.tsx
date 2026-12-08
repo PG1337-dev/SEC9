@@ -1,6 +1,7 @@
 import type { JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { appStore, type AppState, type AppStore } from '../core/store';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { ChannelsScreen } from './screens/ChannelsScreen';
 import { ChatScreen } from './screens/ChatScreen';
 import { InviteScreen } from './screens/InviteScreen';
@@ -118,14 +119,16 @@ export function App({ store = appStore }: AppProps): JSX.Element {
   }
 
   return (
-    <div class="app-shell">
-      {state.screen === 'window-locked' && <WindowLockedScreen store={store} />}
-      {state.screen === 'lock' && <LockScreen state={state} store={store} />}
-      {state.screen === 'channels' && <ChannelsScreen state={state} store={store} />}
-      {state.screen === 'chat' && <ChatScreen state={state} store={store} />}
-      {state.screen === 'verify' && <VerifyScreen state={state} store={store} />}
-      {state.screen === 'invite' && <InviteScreen state={state} store={store} />}
-      {state.screen === 'settings' && <SettingsScreen state={state} store={store} />}
-    </div>
+    <ErrorBoundary onCrash={() => store.lockVault()}>
+      <div class="app-shell">
+        {state.screen === 'window-locked' && <WindowLockedScreen store={store} />}
+        {state.screen === 'lock' && <LockScreen state={state} store={store} />}
+        {state.screen === 'channels' && <ChannelsScreen state={state} store={store} />}
+        {state.screen === 'chat' && <ChatScreen state={state} store={store} />}
+        {state.screen === 'verify' && <VerifyScreen state={state} store={store} />}
+        {state.screen === 'invite' && <InviteScreen state={state} store={store} />}
+        {state.screen === 'settings' && <SettingsScreen state={state} store={store} />}
+      </div>
+    </ErrorBoundary>
   );
 }

@@ -9,12 +9,14 @@
   ],
   "scripts": {
     "test": "npm test --workspace=@sec9/app",
+    "test:e2e": "playwright test",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "build:extension": "npm run build --workspace=@sec9/extension",
     "build:pwa": "npm run build --workspace=@sec9/pwa",
     "build": "npm run build:extension && npm run build:pwa"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@preact/preset-vite": "^2.9.3",
     "@types/chrome": "^0.0.287",
     "@types/node": "^22.10.5",
