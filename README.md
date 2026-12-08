@@ -14,17 +14,17 @@ Human beings will build extraordinarily complicated machinery just to tell each 
 
 ## What It Actually Is
 
-SEC9 is an open-source 1-to-1 text messenger built as a Chrome Extension (Manifest V3).
+SEC9 is an open-source 1-to-1 text messenger that runs as a Chrome Extension (Manifest V3) and a standalone Mobile/Web PWA ([chat.sec9.app](https://chat.sec9.app)).
 
 All source code is public, and the protocol is written down in plain sight. We follow Kerckhoffs's principle: if a system breaks because someone read the repository, it was a bad system to begin with.
 
 The moving parts:
 
-- **Crypto Core (`crates/crypto-core` + `crates/crypto-wasm`)**: Written in Rust and compiled to a 343 KB `.wasm` module (154 KB gzipped). Chrome's built-in Web Crypto API still does not offer `ML-KEM-768`, `Argon2id`, `XChaCha20-Poly1305`, or deterministic memory wiping via `zeroize`. WebAssembly is doing real work here.
-- **Key Exchange**: A single-step `s9://...` invite token. There are no secrets inside it, only ephemeral public keys, an `Ed25519` signature (`verify_strict`), and the hash of a one-time rendezvous mailbox. Send the token through any channel, your friend pastes it into the extension, and a Double Ratchet session starts. To make sure nobody meddled in transit, compare the 60-digit Safety Number (or the 5x5 glyph) once out-of-band.
-- **Local Vault**: Chat history and ratchet state live in IndexedDB, encrypted with `XChaCha20-Poly1305` under a key derived by `Argon2id` (`64 MiB`). That vault key stays strictly inside WASM linear memory. Close the panel or hit `Lock`, and the keys are zeroized. Outgoing messages use an Atomic Outbox: nothing hits the network until the updated ratchet state and ciphertext are committed in a single IndexedDB transaction.
-- **Blind Relay (`relay/`)**: A small Go server with no database at all. It routes opaque bytes by `mailbox_id = SHA256(read_cap)` and checks read capabilities before accepting `ACK` frames. A bounded RAM ring buffer (50 messages per mailbox, 24h TTL, 64 MB global cap) holds ciphertext while a peer has their panel closed. If the server crashes and restarts, both sides reconnect and keep talking on the same keys.
-- **Extension UI (`extension/`)**: Preact, TypeScript, and Vite. The background service worker is 271 bytes long and does exactly one thing: open the Side Panel. Zero `host_permissions`, no Content Scripts, no `innerHTML`. Comes with three themes (`Soft Neon`, `Matrix Green`, `E-Ink Mono`) and a procedural Web Audio "uh-oh!" synth, because bundling someone else's copyrighted `.mp3` in a public repo is bad manners.
+- **Crypto Core (`crates/crypto-core` + `crates/crypto-wasm`)**: Written in Rust and compiled to a ~356 KB `.wasm` module (156 KB gzipped). Chrome's built-in Web Crypto API still does not offer `ML-KEM-768`, `Argon2id`, `XChaCha20-Poly1305`, or deterministic memory wiping via `zeroize`. WebAssembly is doing real work here.
+- **Key Exchange**: A single-step `s9://...` invite token. There are no secrets inside it, only ephemeral public keys, an `Ed25519` signature (`verify_strict`), and the hash of a one-time rendezvous mailbox. Send the token (or a `https://sec9.app/#s9://...` link) through any channel, your friend opens it in the extension or mobile PWA, and a Double Ratchet session starts. To make sure nobody meddled in transit, compare the 60-digit Safety Number (or the 5x5 glyph) once out-of-band.
+- **Local Vault**: Chat history and ratchet state live in IndexedDB, encrypted with `XChaCha20-Poly1305` under a key derived by `Argon2id` (`64 MiB`). That vault key stays strictly inside WASM linear memory. Close the panel or hit `Lock`, and the keys are zeroized. On the PWA, you can optionally wrap the vault key with hardware biometrics (WebAuthn PRF) while keeping your master passphrase as a fallback. Outgoing messages use an Atomic Outbox: nothing hits the network until the updated ratchet state and ciphertext are committed in a single IndexedDB transaction.
+- **Blind Relay (`relay/`)**: A small Go server with no database at all. It routes opaque bytes by `mailbox_id = SHA256(read_cap)` and checks read capabilities before accepting `ACK` frames. A bounded RAM ring buffer (50 messages per mailbox, 24h TTL, 64 MB global cap) holds ciphertext while a peer is offline. If the server crashes and restarts, both sides reconnect and keep talking on the same keys.
+- **Shared UI (`packages/app`, `apps/extension`, `apps/pwa`)**: Preact, TypeScript, and Vite. The Chrome background service worker is ~350 bytes and does one thing: open the Side Panel. Zero `host_permissions`, no Content Scripts, no `innerHTML`, no Sentry or third-party telemetry (crashes are caught locally by a fail-closed `ErrorBoundary` that locks the vault). Comes with three themes (`Soft Neon`, `Matrix Green`, `E-Ink Mono`) and a procedural Web Audio "uh-oh!" synth, because bundling someone else's copyrighted `.mp3` in a public repo is bad manners.
 
 ---
 
@@ -43,12 +43,19 @@ SEC9 also will not protect you from a keylogger on a compromised laptop, a stran
 ```text
 SEC9/
 ├── crates/
-│   ├── crypto-core/     # Pure Rust: PQ handshake, Double Ratchet, Vault, Safety Number
+│   ├── crypto-core/     # Pure Rust: PQ handshake, Double Ratchet, Vault + PRF wrap, Safety Number
 │   └── crypto-wasm/     # Thin wasm-bindgen facade (private keys never leave WASM)
-├── extension/           # Chrome Extension MV3 (Side Panel, Preact + TS + Vite)
+├── packages/
+│   ├── crypto/          # Compiled WASM package + typed TS bridge
+│   └── app/             # Shared Preact UI, VaultDB, Atomic Outbox, WebAuthn PRF, Vitest suite
+├── apps/
+│   ├── extension/       # Chrome Extension MV3 shell (Side Panel)
+│   └── pwa/             # Hardened standalone Mobile/Web PWA (chat.sec9.app)
 ├── relay/               # Go Blind Relay (WSS/WS, ringbuf, ratelimit, Dockerfile)
+├── tests/e2e/           # Cross-stack Playwright E2E suite (Go relay + Extension + PWA)
+├── pages/               # Landing & invite helper (sec9.app)
 ├── docs/                # ARCHITECTURE.md, PROTOCOL.md, THREAT_MODEL.md, SECURITY.md
-└── Makefile             # Build and test targets
+└── Makefile             # Build, unit test, and E2E targets
 ```
 
 ---
@@ -58,22 +65,25 @@ SEC9/
 You will need Rust (`wasm32-unknown-unknown` target + `wasm-pack`), Go, and Node.js.
 
 ```bash
-# 1. Run all test suites (Rust + Go with -race + Vitest)
+# 1. Run all unit test suites (Rust + Go with -race + Vitest)
 make test
 
-# 2. Build WASM, Chrome extension, and Go relay
+# 2. Build WASM, Chrome extension, PWA, and Go relay
 make build
 
-# 3. Start the local Go relay on ws://localhost:8080/ws
+# 3. Run the cross-stack Playwright E2E suite (real Go relay + Extension + PWA)
+make e2e
+
+# 4. Start the local Go relay on ws://localhost:8080/ws
 make run-relay
 ```
 
 Then in Chrome:
 1. Open `chrome://extensions` and enable **Developer mode**.
-2. Click **Load unpacked** and select `extension/dist`.
+2. Click **Load unpacked** and select `apps/extension/dist`.
 3. Click the **SEC9** icon to open the Side Panel.
 
-To test a 1-to-1 chat by yourself, load `extension/dist` in a second Chrome profile. In the first profile click `+ INVITE -> GENERATE INVITE TOKEN`, in the second click `+ INVITE -> ACCEPT INVITE`, paste the token, and start typing.
+To test a 1-to-1 chat by yourself, load `apps/extension/dist` in a second Chrome profile (or preview `apps/pwa/dist` alongside it). In the first profile click `+ INVITE -> GENERATE INVITE TOKEN`, in the second click `+ INVITE -> ACCEPT INVITE`, paste the token, and start typing.
 
 The default relay address is configured at build time via `VITE_DEFAULT_RELAY_URL` (defaults to `ws://localhost:8080/ws`), and anyone can point the extension at their own self-hosted relay in `Settings`.
 
