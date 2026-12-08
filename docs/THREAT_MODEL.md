@@ -34,7 +34,19 @@ Audited against Google Chrome Extension Security Guidelines and OWASP Browser Ex
 
 ---
 
-## 3. Explicit Out-of-Scope / Assumptions (v1)
+## 3. Standalone Mobile / Web PWA (`https://chat.sec9.app`) Security Model
+
+SEC9 also ships a hardened Standalone PWA hosted on a dedicated isolated origin (`https://chat.sec9.app`), sharing the same `@sec9/crypto` Rust/WASM core and `wss://relay.sec9.app/ws` blind relay:
+
+- **Dedicated Origin Isolation:** `chat.sec9.app` is hosted in its own Cloudflare Pages project, strictly isolated from `sec9.app` and `*.github.io` so no unrelated repo or page shares IndexedDB or Service Worker scope.
+- **Strict HTTP Headers (`apps/pwa/public/_headers`):** `Content-Security-Policy` (`default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss:; frame-ancestors 'none';`), `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload`, `COOP: same-origin`, `CORP: same-origin`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy`.
+- **Relay Origin Enforcement:** Go relay explicitly allowlists `https://chat.sec9.app` via `ALLOWED_ORIGINS` alongside `chrome-extension://`.
+- **iOS Storage Persistence:** iOS Safari evicts IndexedDB of non-installed websites after 7 days of inactivity; the PWA prompts iOS users to **Add to Home Screen** before initializing a vault and calls `navigator.storage.persist()`.
+- **Trust-On-Every-Use (TOEU) Trade-Off:** Unlike the Chrome Extension (delivered as a Google-signed `.crx`), a Web PWA loads updated JS/WASM from Cloudflare Pages when the Service Worker refreshes. Compromise of the Cloudflare account, DNS, or GitHub CI could serve modified code; users requiring signed local packages should prefer the Chrome Extension.
+
+---
+
+## 4. Explicit Out-of-Scope / Assumptions (v1–v0.3)
 
 1. **Compromised OS / Browser:** Does not protect against keyloggers, rootkits, malicious Chrome profiles, or attached DevTools.
 2. **JS/V8 Heap Residuals:** `zeroize` clears WASM linear memory, but DOM inputs and decrypted strings in V8 heap may persist until garbage collection. Private keys never leave WASM memory.

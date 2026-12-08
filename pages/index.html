@@ -206,8 +206,8 @@
         2. Click <strong>+ INVITE → ACCEPT INVITE</strong> and paste the token.<br/>
         3. Compare the 60-digit <strong>Safety Number</strong> once out-of-band.
       </div>
+      <a id="open-pwa-invite-btn" class="mono btn btn-ghost" href="https://chat.sec9.app/">OPEN IN WEB / MOBILE PWA (CHAT.SEC9.APP)</a>
       <a class="mono btn btn-ghost" href="https://chromewebstore.google.com/detail/sec9/gjpcccppcipohjflkepojichaclloahh">INSTALL SEC9 FROM CHROME WEB STORE</a>
-      <p id="mobile-note" class="hidden" style="margin-top:12px;font-size:11.5px;color:#F4B860;">Desktop Chrome only for now. A standalone mobile PWA on a dedicated subdomain is planned for v0.3.</p>
     </section>
 
     <!-- Default Landing Mode -->
@@ -224,9 +224,9 @@
         <div class="spec"><div class="spec-k">BLIND RELAY</div><div class="spec-v">Stateless Go · No DB</div></div>
       </div>
 
-      <a class="mono btn" href="https://chromewebstore.google.com/detail/sec9/gjpcccppcipohjflkepojichaclloahh">INSTALL FROM CHROME WEB STORE</a>
+      <a class="mono btn" href="https://chromewebstore.google.com/detail/sec9/gjpcccppcipohjflkepojichaclloahh">INSTALL CHROME EXTENSION</a>
+      <a class="mono btn btn-ghost" href="https://chat.sec9.app">OPEN WEB / MOBILE PWA (CHAT.SEC9.APP)</a>
       <a class="mono btn btn-ghost" href="https://github.com/PG1337-dev/SEC9">READ THE CODE &amp; PROTOCOL ON GITHUB</a>
-      <p id="mobile-landing-note" class="hidden" style="margin-top:12px;font-size:11.5px;color:#F4B860;">Desktop Chrome only for now. A standalone mobile PWA on a dedicated subdomain is planned for v0.3.</p>
     </section>
 
     <div class="mono footer">
@@ -265,6 +265,9 @@
       const body = rawHash.slice(5);
       preview.textContent = 's9://' + body.slice(0, 6) + '…' + body.slice(-6);
       sizeEl.textContent = (new TextEncoder().encode(rawHash).length / 1024).toFixed(1) + ' KB';
+
+      const pwaInviteBtn = document.getElementById('open-pwa-invite-btn');
+      if (pwaInviteBtn) pwaInviteBtn.setAttribute('href', 'https://chat.sec9.app/#' + encodeURIComponent(rawHash));
 
       landing.classList.add('hidden');
       invite.classList.remove('hidden');

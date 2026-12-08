@@ -1,3 +1,4 @@
+import { wasmBridge } from '@sec9/crypto';
 import {
   deriveMailboxIdHex,
   extractInviteToken,
@@ -10,7 +11,7 @@ import {
   type ActivityLockController,
   type SingleWriterHandle,
 } from './lock-guard';
-import { clearUnreadBadge, setUnreadBadge } from './platform';
+import { clearUnreadBadge, getPlatform, setUnreadBadge } from './platform';
 import { formatMessagePreview } from './quote-utils';
 import { RelayClient, type RelayIncomingMsg } from './relay-client';
 import { playUhOh } from './sound';
@@ -26,7 +27,6 @@ import {
   type VaultMeta,
 } from './types';
 import { VaultDB } from './vault-db';
-import { wasmBridge } from './wasm-bridge';
 
 export const MIN_PASSPHRASE_LENGTH = 8;
 
@@ -42,6 +42,7 @@ export interface AppState {
   pendingInvites: PendingInvite[];
   activeSessionId: string | null;
   messagesBySession: Record<string, ChatMessage[]>;
+  initialInviteInput: string | null;
   error: string | null;
   busy: boolean;
 }
@@ -74,6 +75,7 @@ export class AppStore {
     pendingInvites: [],
     activeSessionId: null,
     messagesBySession: {},
+    initialInviteInput: null,
     error: null,
     busy: false,
   };
@@ -152,6 +154,28 @@ export class AppStore {
     if (this.state.error) {
       this.setState({ error: null });
     }
+  }
+
+  setInitialInviteInput(token: string): void {
+    const trimmed = token.trim();
+    if (!trimmed) return;
+    if (this.state.vaultUnlocked) {
+      this.setState({
+        initialInviteInput: trimmed,
+        screen: 'invite',
+        error: null,
+      });
+    } else {
+      this.setState({ initialInviteInput: trimmed });
+    }
+  }
+
+  consumeInitialInviteInput(): string | null {
+    const val = this.state.initialInviteInput;
+    if (val !== null) {
+      this.setState({ initialInviteInput: null });
+    }
+    return val;
   }
 
   navigate(screen: ScreenName, sessionId?: string | null): void {
@@ -241,6 +265,10 @@ export class AppStore {
         this.db.listPendingInvites(),
       ]);
 
+      getPlatform().requestPersistentStorage();
+
+      const nextScreen: ScreenName = this.state.initialInviteInput ? 'invite' : 'channels';
+
       this.setState({
         busy: false,
         vaultUnlocked: true,
@@ -249,7 +277,7 @@ export class AppStore {
         sessions,
         pendingInvites,
         messagesBySession: {},
-        screen: 'channels',
+        screen: nextScreen,
         error: null,
       });
 

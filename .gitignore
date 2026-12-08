@@ -2,12 +2,14 @@
 /target/
 crates/*/target/
 crates/crypto-wasm/pkg/
-extension/src/wasm/
+packages/crypto/wasm/
 
-# Node / Extension
+# Node / Workspaces
 node_modules/
-extension/node_modules/
-extension/dist/
+apps/*/node_modules/
+packages/*/node_modules/
+apps/extension/dist/
+apps/pwa/dist/
 *.tsbuildinfo
 *.zip
 

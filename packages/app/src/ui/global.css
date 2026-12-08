@@ -317,7 +317,7 @@ textarea {
 .corner-bl { bottom: -4px; left: -2px; }
 .corner-br { bottom: -4px; right: -2px; }
 
-/* Error banner */
+/* Error & warning banners */
 .error-banner {
   padding: 7px 10px;
   margin-bottom: 10px;
@@ -325,6 +325,17 @@ textarea {
   background: var(--status-danger-dim);
   color: var(--status-danger);
   font-size: 11px;
+  border-radius: 2px;
+}
+
+.ios-warn-banner {
+  padding: 7px 10px;
+  margin-bottom: 10px;
+  border: 1px solid var(--status-unverified);
+  background: rgba(245, 185, 113, 0.12);
+  color: var(--status-unverified);
+  font-size: 10px;
+  line-height: 1.45;
   border-radius: 2px;
 }
 
@@ -752,6 +763,29 @@ textarea {
   color: var(--accent);
   background: var(--accent-dim);
   outline: none;
+}
+
+/* PWA centered desktop viewport */
+.pwa-viewport {
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  background: var(--bg-base);
+}
+
+@media (min-width: 520px) {
+  .pwa-viewport {
+    display: flex;
+    justify-content: center;
+    align-items: stretch;
+  }
+
+  .pwa-viewport > .app-shell {
+    width: 100%;
+    max-width: 440px;
+    border-left: 1px solid var(--border-subtle);
+    border-right: 1px solid var(--border-subtle);
+  }
 }
 
 /* Mobile / coarse pointer touch targets */

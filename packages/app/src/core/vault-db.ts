@@ -7,7 +7,7 @@ import type {
   VaultMeta,
 } from './types';
 import { DEFAULT_PREFERENCES } from './types';
-import { wasmBridge } from './wasm-bridge';
+import { wasmBridge } from '@sec9/crypto';
 
 export const DB_NAME = 'sec9_vault_v1';
 export const DB_VERSION = 1;

@@ -1,5 +1,6 @@
 import type { JSX } from 'preact';
 import { useRef, useState } from 'preact/hooks';
+import { getPlatform } from '../../core/platform';
 import { MIN_PASSPHRASE_LENGTH, type AppState, type AppStore } from '../../core/store';
 import { CornerFrame } from '../components/CornerFrame';
 import { Sec9Flower } from '../components/Icons';
@@ -16,6 +17,7 @@ export function LockScreen({ state, store }: Props): JSX.Element {
   const passphraseRef = useRef<HTMLInputElement | null>(null);
 
   const isNew = !state.hasExistingVault;
+  const showIosWarning = isNew && getPlatform().isIosNonStandalone();
 
   const handleSubmit = async (ev: Event) => {
     ev.preventDefault();
@@ -92,6 +94,13 @@ export function LockScreen({ state, store }: Props): JSX.Element {
         >
           {isNew ? 'INITIALIZE NEW VAULT' : 'VAULT LOCKED · ENTER PASSPHRASE'}
         </div>
+
+        {showIosWarning && (
+          <div class="ios-warn-banner" role="note">
+            iOS Safari clears site storage after 7 days. Tap Share → Add to Home Screen first for
+            persistent keys.
+          </div>
+        )}
 
         {errorText && <div class="error-banner">{errorText}</div>}
 

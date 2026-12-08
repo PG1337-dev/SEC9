@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SEC9",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Post-quantum encrypted messenger in Chrome Side Panel.",
   "permissions": ["sidePanel"],
   "action": {

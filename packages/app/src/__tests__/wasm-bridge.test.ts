@@ -3,7 +3,7 @@ import {
   setWasmModuleForTesting,
   wasmBridge,
   type WasmCryptoModule,
-} from '../core/wasm-bridge';
+} from '@sec9/crypto';
 
 function createMockWasm(): WasmCryptoModule {
   return {

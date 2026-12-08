@@ -12,6 +12,7 @@ primary_region = 'ams'
 [env]
   PORT = '8080'
   TRUST_PROXY_HEADER = 'true'
+  ALLOWED_ORIGINS = 'https://chat.sec9.app'
 
 [http_service]
   internal_port = 8080

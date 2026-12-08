@@ -1,0 +1,17 @@
+{
+  "name": "@sec9/app",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@sec9/crypto": "*",
+    "preact": "^10.25.4"
+  }
+}

@@ -24,11 +24,11 @@ jobs:
       - name: Install wasm-pack & build WASM
         run: |
           curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
-          cd crates/crypto-wasm && wasm-pack build --target web --out-name crypto_wasm --no-opt --out-dir ../../extension/src/wasm
+          cd crates/crypto-wasm && wasm-pack build --target web --out-name crypto_wasm --no-opt --out-dir ../../packages/crypto/wasm
       - uses: actions/upload-artifact@v4
         with:
           name: crypto-wasm-pkg
-          path: extension/src/wasm
+          path: packages/crypto/wasm
 
   go-relay:
     runs-on: ubuntu-latest
@@ -47,24 +47,21 @@ jobs:
       - name: Build relay binary
         run: go build -o bin/relay ./cmd/relay
 
-  extension:
+  frontend:
     needs: rust-and-wasm
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: extension
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: crypto-wasm-pkg
-          path: extension/src/wasm
+          path: packages/crypto/wasm
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: 'npm'
-          cache-dependency-path: extension/package-lock.json
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - run: npm run build
+      - run: npm run build:extension
+      - run: npm run build:pwa

@@ -15,7 +15,9 @@ interface Props {
 }
 
 export function InviteScreen({ state, store }: Props): JSX.Element {
-  const [tab, setTab] = useState<'create' | 'accept'>('create');
+  const [tab, setTab] = useState<'create' | 'accept'>(() =>
+    state.initialInviteInput ? 'accept' : 'create',
+  );
   const [createAlias, setCreateAlias] = useState('');
   const [createdInvite, setCreatedInvite] = useState<PendingInvite | null>(null);
   const [copiedToken, setCopiedToken] = useState(false);
@@ -27,6 +29,15 @@ export function InviteScreen({ state, store }: Props): JSX.Element {
 
   const createAliasRef = useRef<HTMLInputElement | null>(null);
   const acceptTokenRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    if (!state.initialInviteInput) return;
+    const incoming = store.consumeInitialInviteInput();
+    if (incoming) {
+      setTab('accept');
+      setAcceptToken(incoming);
+    }
+  }, [state.initialInviteInput, store]);
 
   useEffect(() => {
     if (tab === 'create') {
