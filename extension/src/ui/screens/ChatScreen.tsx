@@ -1,6 +1,12 @@
 import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { formatRatchetCount } from '../../core/invite-utils';
+import {
+  buildQuoteSnippet,
+  findQuotedMessageId,
+  formatQuotedMessage,
+  parseQuotedMessage,
+} from '../../core/quote-utils';
 import type { AppState, AppStore } from '../../core/store';
 import { Sec9Flower, ShieldIcon } from '../components/Icons';
 
@@ -9,9 +15,17 @@ interface Props {
   store: AppStore;
 }
 
+interface ReplyTarget {
+  id: string;
+  senderLabel: string;
+  snippet: string;
+  rawBody: string;
+}
+
 const STICKY_THRESHOLD_PX = 60;
 const MIN_TEXTAREA_PX = 34;
 const MAX_TEXTAREA_PX = 96;
+const HIGHLIGHT_DURATION_MS = 650;
 
 function formatTime(ts: number): string {
   const d = new Date(ts);
@@ -23,9 +37,13 @@ function formatTime(ts: number): string {
 export function ChatScreen({ state, store }: Props): JSX.Element {
   const [draft, setDraft] = useState('');
   const [hasNewBelow, setHasNewBelow] = useState(false);
+  const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
+  const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
 
   const listRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const msgNodesRef = useRef<Map<string, HTMLDivElement>>(new Map());
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isNearBottomRef = useRef(true);
   const forceScrollNextRef = useRef(true);
   const prevCountRef = useRef(0);
@@ -33,14 +51,37 @@ export function ChatScreen({ state, store }: Props): JSX.Element {
   const session = state.sessions.find((s) => s.sessionId === state.activeSessionId) ?? null;
   const messages = session ? (state.messagesBySession[session.sessionId] ?? []) : [];
 
-  // Auto-focus composer and reset scroll state when entering a channel
+  // Auto-focus composer and reset scroll / reply state when entering a channel
   useEffect(() => {
     forceScrollNextRef.current = true;
     isNearBottomRef.current = true;
     prevCountRef.current = 0;
     setHasNewBelow(false);
+    setReplyTarget(null);
+    setHighlightedMsgId(null);
     inputRef.current?.focus();
   }, [session?.sessionId]);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current !== null) {
+        clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Capture-phase Esc cancels active reply without closing the chat
+  useEffect(() => {
+    if (!replyTarget) return;
+    const handleEsc = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        setReplyTarget(null);
+      }
+    };
+    window.addEventListener('keydown', handleEsc, true);
+    return () => window.removeEventListener('keydown', handleEsc, true);
+  }, [replyTarget]);
 
   // Sticky-scroll: scroll down only if near bottom or after own send / initial open
   useEffect(() => {
@@ -79,6 +120,20 @@ export function ChatScreen({ state, store }: Props): JSX.Element {
     setHasNewBelow(false);
   };
 
+  const jumpToMessage = (targetId: string) => {
+    const node = msgNodesRef.current.get(targetId);
+    if (!node) return;
+    node.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setHighlightedMsgId(targetId);
+    if (highlightTimerRef.current !== null) {
+      clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = setTimeout(() => {
+      setHighlightedMsgId((prev) => (prev === targetId ? null : prev));
+      highlightTimerRef.current = null;
+    }, HIGHLIGHT_DURATION_MS);
+  };
+
   const resizeTextarea = (el: HTMLTextAreaElement | null) => {
     if (!el) return;
     el.style.height = `${MIN_TEXTAREA_PX}px`;
@@ -103,15 +158,34 @@ export function ChatScreen({ state, store }: Props): JSX.Element {
     );
   }
 
+  const startReply = (msgId: string, senderLabel: string, rawText: string) => {
+    const { body } = parseQuotedMessage(rawText);
+    const snippet = buildQuoteSnippet(rawText);
+    setReplyTarget({
+      id: msgId,
+      senderLabel,
+      snippet,
+      rawBody: body,
+    });
+    inputRef.current?.focus();
+  };
+
   const handleSend = async () => {
     const text = draft.trim();
     if (!text) return;
+
+    const activeReply = replyTarget;
+    const wireText = activeReply
+      ? formatQuotedMessage(activeReply.rawBody, text)
+      : text;
+
     setDraft('');
+    setReplyTarget(null);
     if (inputRef.current) {
       inputRef.current.style.height = `${MIN_TEXTAREA_PX}px`;
     }
     forceScrollNextRef.current = true;
-    await store.sendMessage(session.sessionId, text);
+    await store.sendMessage(session.sessionId, wireText);
   };
 
   const handleKeyDown = (ev: KeyboardEvent) => {
@@ -172,25 +246,67 @@ export function ChatScreen({ state, store }: Props): JSX.Element {
           ) : (
             messages.map((msg) => {
               const isOut = msg.direction === 'out';
+              const senderLabel = isOut ? 'YOU' : session.alias;
               const deliveryMark = isOut
                 ? msg.status === 'sent'
                   ? '✓✓'
                   : '✓'
                 : '';
+              const parsed = parseQuotedMessage(msg.text);
+              const quotedTargetId = parsed.quote
+                ? findQuotedMessageId(messages, msg.id, parsed.quote)
+                : null;
+              const isHighlighted = highlightedMsgId === msg.id;
+
               return (
                 <div
                   key={msg.id}
-                  class={`msg-item ${isOut ? 'msg-out' : 'msg-in'}`}
+                  ref={(el) => {
+                    if (el) {
+                      msgNodesRef.current.set(msg.id, el);
+                    } else {
+                      msgNodesRef.current.delete(msg.id);
+                    }
+                  }}
+                  class={`msg-item ${isOut ? 'msg-out' : 'msg-in'}${
+                    isHighlighted ? ' msg-highlight' : ''
+                  }`}
                 >
                   <div class="msg-meta">
-                    <span>{isOut ? 'YOU' : session.alias}</span>
-                    <span>
-                      {formatTime(msg.timestamp)}
-                      {deliveryMark ? ` ${deliveryMark}` : ''}
+                    <span>{senderLabel}</span>
+                    <span class="msg-meta-right">
+                      <button
+                        type="button"
+                        class="msg-reply-btn"
+                        title="Reply"
+                        aria-label="Reply to message"
+                        onClick={() => startReply(msg.id, senderLabel, msg.text)}
+                      >
+                        ↩
+                      </button>
+                      <span>
+                        {formatTime(msg.timestamp)}
+                        {deliveryMark ? ` ${deliveryMark}` : ''}
+                      </span>
                     </span>
                   </div>
+
+                  {parsed.quote !== null &&
+                    (quotedTargetId ? (
+                      <button
+                        type="button"
+                        class="msg-quote msg-quote-btn"
+                        onClick={() => jumpToMessage(quotedTargetId)}
+                        title="Jump to quoted message"
+                      >
+                        {`> ${parsed.quote}`}
+                      </button>
+                    ) : (
+                      <div class="msg-quote">{`> ${parsed.quote}`}</div>
+                    ))}
+
                   {/* Strictly plain-text rendering — NEVER innerHTML or linkification */}
-                  <div class="msg-text">{msg.text}</div>
+                  <div class="msg-text">{parsed.body}</div>
                 </div>
               );
             })
@@ -208,6 +324,24 @@ export function ChatScreen({ state, store }: Props): JSX.Element {
           </button>
         )}
       </div>
+
+      {replyTarget && (
+        <div class="reply-bar" role="status" aria-label="Replying to message">
+          <div class="reply-bar-text">
+            <span class="reply-bar-sender">{`↩ ${replyTarget.senderLabel}: `}</span>
+            <span>{replyTarget.snippet}</span>
+          </div>
+          <button
+            type="button"
+            class="reply-bar-cancel"
+            aria-label="Cancel reply"
+            title="Cancel reply (Esc)"
+            onClick={() => setReplyTarget(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       <form
         class="chat-composer"

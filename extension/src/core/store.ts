@@ -11,6 +11,7 @@ import {
   type SingleWriterHandle,
 } from './lock-guard';
 import { clearUnreadBadge, setUnreadBadge } from './platform';
+import { formatMessagePreview } from './quote-utils';
 import { RelayClient, type RelayIncomingMsg } from './relay-client';
 import { playUhOh } from './sound';
 import {
@@ -513,7 +514,7 @@ export class AppStore {
           sendMailboxIdHex: enc.send_mailbox_id_hex || currentSession.sendMailboxIdHex,
           ratchetCount: enc.ratchet_count,
           lastActivityAt: now,
-          lastPreview: text.slice(0, 64),
+          lastPreview: formatMessagePreview(text),
         };
 
         const message: ChatMessage = {
@@ -753,7 +754,7 @@ export class AppStore {
           sessionBlobB64: dec.session_blob_b64,
           ratchetCount: dec.ratchet_count,
           lastActivityAt: now,
-          lastPreview: dec.plaintext.slice(0, 64),
+          lastPreview: formatMessagePreview(dec.plaintext),
           unreadCount: isViewing ? 0 : session.unreadCount + 1,
         };
 

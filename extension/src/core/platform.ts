@@ -3,7 +3,7 @@
  * Keeps UI & core store portable and testable outside Chrome.
  */
 
-const FALLBACK_VERSION = '0.2.0';
+const FALLBACK_VERSION = '0.2.2';
 const BADGE_BG_COLOR = '#5CE1E6';
 
 export function getExtensionVersion(): string {
