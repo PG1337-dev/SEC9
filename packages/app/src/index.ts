@@ -8,6 +8,7 @@ export {
   setPlatformAdapter,
   type PlatformAdapter,
   type PlatformKind,
+  type PwaInstallOutcome,
 } from './core/platform';
 export {
   buildInviteWebLink,

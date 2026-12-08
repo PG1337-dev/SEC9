@@ -15,6 +15,12 @@ function createMockWasm(): WasmCryptoModule {
         is_new: !salt,
       }),
     ),
+    wrap_vault_key_with_prf: vi.fn(() => 'wrapped-vault-key-b64'),
+    unlock_vault_with_prf: vi.fn(() =>
+      JSON.stringify({
+        identity_pub_hex: 'aa'.repeat(32),
+      }),
+    ),
     lock_vault: vi.fn(),
     is_vault_unlocked: vi.fn(() => true),
     vault_encrypt_record: vi.fn((_s, _k, pt) => pt),

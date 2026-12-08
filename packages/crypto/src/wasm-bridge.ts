@@ -14,6 +14,18 @@ export interface WasmCryptoModule {
     salt_b64: string | undefined,
     identity_blob_b64: string | undefined,
   ): unknown;
+  wrap_vault_key_with_prf(
+    prf_secret: Uint8Array,
+    prf_salt: Uint8Array,
+    credential_id_b64: string,
+  ): string;
+  unlock_vault_with_prf(
+    prf_secret: Uint8Array,
+    prf_salt: Uint8Array,
+    credential_id_b64: string,
+    wrapped_vault_key_b64: string,
+    identity_blob_b64: string,
+  ): unknown;
   lock_vault(): void;
   is_vault_unlocked(): boolean;
   vault_encrypt_record(
@@ -123,6 +135,32 @@ export const wasmBridge = {
       identityBlobB64 || undefined,
     );
     return parseWasmJson<InitOrUnlockResult>(raw);
+  },
+
+  wrapVaultKeyWithPrf(
+    prfSecret: Uint8Array,
+    prfSalt: Uint8Array,
+    credentialIdB64: string,
+  ): string {
+    return getWasmOrThrow().wrap_vault_key_with_prf(prfSecret, prfSalt, credentialIdB64);
+  },
+
+  async unlockVaultWithPrf(
+    prfSecret: Uint8Array,
+    prfSalt: Uint8Array,
+    credentialIdB64: string,
+    wrappedVaultKeyB64: string,
+    identityBlobB64: string,
+  ): Promise<{ identity_pub_hex: string }> {
+    const mod = await ensureWasmLoaded();
+    const raw = mod.unlock_vault_with_prf(
+      prfSecret,
+      prfSalt,
+      credentialIdB64,
+      wrappedVaultKeyB64,
+      identityBlobB64,
+    );
+    return parseWasmJson<{ identity_pub_hex: string }>(raw);
   },
 
   lockVault(): void {

@@ -1,7 +1,7 @@
 import type { JSX } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { validateRelayUrl } from '../../core/invite-utils';
-import { getExtensionVersion } from '../../core/platform';
+import { getExtensionVersion, getPlatform } from '../../core/platform';
 import type { AppState, AppStore } from '../../core/store';
 import type { ThemeId } from '../../core/types';
 
@@ -40,8 +40,46 @@ export function SettingsScreen({ state, store }: Props): JSX.Element {
   const [relayError, setRelayError] = useState<string | null>(null);
   const [savedRelay, setSavedRelay] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
+  const [bioBusy, setBioBusy] = useState(false);
+  const [bioMessage, setBioMessage] = useState<string | null>(null);
+  const [bioError, setBioError] = useState<string | null>(null);
+  const [canInstall, setCanInstall] = useState(() => getPlatform().canInstallPwa?.() ?? false);
+
+  useEffect(() => {
+    const platform = getPlatform();
+    setCanInstall(platform.canInstallPwa?.() ?? false);
+    return platform.onInstallAvailabilityChange?.(() => {
+      setCanInstall(platform.canInstallPwa?.() ?? false);
+    });
+  }, []);
 
   const version = getExtensionVersion();
+
+  const handleToggleBiometrics = async () => {
+    setBioError(null);
+    setBioMessage(null);
+    setBioBusy(true);
+    try {
+      if (state.biometricEnabled) {
+        await store.disableBiometrics();
+        setBioMessage('Biometric unlock disabled.');
+      } else {
+        const res = await store.enableBiometrics();
+        if (res.ok) {
+          setBioMessage('Biometric unlock enabled.');
+        } else {
+          setBioError(res.error ?? 'Failed to enable biometric unlock.');
+        }
+      }
+    } finally {
+      setBioBusy(false);
+    }
+  };
+
+  const handleInstallApp = async () => {
+    await getPlatform().promptInstallPwa?.();
+    setCanInstall(getPlatform().canInstallPwa?.() ?? false);
+  };
 
   const handleSaveRelay = async (ev: Event) => {
     ev.preventDefault();
@@ -154,6 +192,78 @@ export function SettingsScreen({ state, store }: Props): JSX.Element {
             </button>
           </div>
         </section>
+
+        {state.biometricSupported && (
+          <section>
+            <div class="field-label">BIOMETRIC UNLOCK (WEBAUTHN PRF)</div>
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px',
+                padding: '10px 12px',
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--border-subtle)',
+                borderRadius: '3px',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    Touch ID / Face ID / Fingerprint
+                  </div>
+                  <div style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>
+                    {state.biometricEnabled
+                      ? 'Enabled · Master passphrase always works as fallback'
+                      : 'Wrap local VaultKey with hardware PRF authenticator'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class={state.biometricEnabled ? 'btn' : 'btn btn-primary'}
+                  disabled={bioBusy}
+                  onClick={() => void handleToggleBiometrics()}
+                  style={{ padding: '4px 9px', flexShrink: 0 }}
+                >
+                  {bioBusy
+                    ? 'WORKING…'
+                    : state.biometricEnabled
+                      ? 'DISABLE'
+                      : 'ENABLE'}
+                </button>
+              </div>
+              {bioError && (
+                <div class="error-banner" style={{ marginBottom: 0 }}>
+                  {bioError}
+                </div>
+              )}
+              {bioMessage && (
+                <div style={{ fontSize: '10px', color: 'var(--accent)' }}>{bioMessage}</div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {canInstall && (
+          <section>
+            <div class="field-label">INSTALL APP</div>
+            <button
+              type="button"
+              class="btn btn-primary"
+              onClick={() => void handleInstallApp()}
+              style={{ width: '100%', padding: '8px 12px' }}
+            >
+              + INSTALL SEC9 APP TO HOME SCREEN
+            </button>
+          </section>
+        )}
 
         <section>
           <form onSubmit={handleSaveRelay} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>

@@ -1,5 +1,10 @@
 import { wasmBridge } from '@sec9/crypto';
 import {
+  authenticateBiometricPrf,
+  enrollBiometricPrf,
+  isBiometricPrfSupported,
+} from './biometric';
+import {
   deriveMailboxIdHex,
   extractInviteToken,
   parseInviteToken,
@@ -17,6 +22,7 @@ import { RelayClient, type RelayIncomingMsg } from './relay-client';
 import { playUhOh } from './sound';
 import {
   DEFAULT_PREFERENCES,
+  type BiometricMeta,
   type ChannelSession,
   type ChatMessage,
   type OutboxRecord,
@@ -35,6 +41,8 @@ export interface AppState {
   booting: boolean;
   hasExistingVault: boolean;
   vaultUnlocked: boolean;
+  biometricSupported: boolean;
+  biometricEnabled: boolean;
   identityPubHex: string;
   relayStatus: RelayStatus;
   preferences: Preferences;
@@ -68,6 +76,8 @@ export class AppStore {
     booting: true,
     hasExistingVault: false,
     vaultUnlocked: false,
+    biometricSupported: false,
+    biometricEnabled: false,
     identityPubHex: '',
     relayStatus: 'disconnected',
     preferences: { ...DEFAULT_PREFERENCES },
@@ -86,6 +96,7 @@ export class AppStore {
   private singleWriterLock: SingleWriterHandle | null = null;
   private activityLock: ActivityLockController | null = null;
   private vaultMeta: VaultMeta | null = null;
+  private biometricMeta: BiometricMeta | null = null;
   private flushingOutbox = false;
 
   // [C1] Per-session mutex & sequential incoming relay queue
@@ -208,17 +219,21 @@ export class AppStore {
     }
 
     try {
-      const [prefs, meta] = await Promise.all([
+      const [prefs, meta, bioMeta] = await Promise.all([
         this.db.getPreferences(),
         this.db.getVaultMeta(),
+        this.db.getBiometricMeta(),
       ]);
       this.vaultMeta = meta;
+      this.biometricMeta = bioMeta;
       applyThemeToDom(prefs.theme);
 
       this.setState({
         booting: false,
         preferences: prefs,
         hasExistingVault: meta !== null,
+        biometricSupported: isBiometricPrfSupported(),
+        biometricEnabled: bioMeta !== null,
         screen: 'lock',
       });
     } catch (err) {
@@ -235,6 +250,9 @@ export class AppStore {
   }
 
   async unlockVault(passphrase: string): Promise<boolean> {
+    if (this.state.busy || this.state.vaultUnlocked) {
+      return false;
+    }
     if (!passphrase || passphrase.length < MIN_PASSPHRASE_LENGTH) {
       this.setState({
         error: `Passphrase must be at least ${MIN_PASSPHRASE_LENGTH} characters.`,
@@ -260,29 +278,7 @@ export class AppStore {
         this.vaultMeta = meta;
       }
 
-      const [sessions, pendingInvites] = await Promise.all([
-        this.db.listSessions(),
-        this.db.listPendingInvites(),
-      ]);
-
-      getPlatform().requestPersistentStorage();
-
-      const nextScreen: ScreenName = this.state.initialInviteInput ? 'invite' : 'channels';
-
-      this.setState({
-        busy: false,
-        vaultUnlocked: true,
-        hasExistingVault: true,
-        identityPubHex: res.identity_pub_hex,
-        sessions,
-        pendingInvites,
-        messagesBySession: {},
-        screen: nextScreen,
-        error: null,
-      });
-
-      this.startActivityLock();
-      this.connectRelay();
+      await this.finishUnlock(res.identity_pub_hex);
       return true;
     } catch (err) {
       this.setState({
@@ -291,6 +287,96 @@ export class AppStore {
       });
       return false;
     }
+  }
+
+  private async finishUnlock(identityPubHex: string): Promise<void> {
+    const [sessions, pendingInvites] = await Promise.all([
+      this.db.listSessions(),
+      this.db.listPendingInvites(),
+    ]);
+
+    getPlatform().requestPersistentStorage();
+
+    const nextScreen: ScreenName = this.state.initialInviteInput ? 'invite' : 'channels';
+
+    this.setState({
+      busy: false,
+      vaultUnlocked: true,
+      hasExistingVault: true,
+      identityPubHex,
+      sessions,
+      pendingInvites,
+      messagesBySession: {},
+      screen: nextScreen,
+      error: null,
+    });
+
+    this.startActivityLock();
+    this.connectRelay();
+  }
+
+  async unlockVaultWithBiometrics(): Promise<boolean> {
+    if (this.state.busy || this.state.vaultUnlocked) {
+      return false;
+    }
+    if (!this.vaultMeta || !this.biometricMeta) {
+      this.setState({
+        error: 'Biometric unlock is not configured. Use your master passphrase.',
+      });
+      return false;
+    }
+
+    this.setState({ busy: true, error: null });
+    try {
+      const identityBlobB64 = this.vaultMeta.identityBlobB64;
+      const res = await authenticateBiometricPrf(
+        this.biometricMeta,
+        (prfSecret, prfSalt, credentialIdB64, wrappedVaultKeyB64) =>
+          wasmBridge.unlockVaultWithPrf(
+            prfSecret,
+            prfSalt,
+            credentialIdB64,
+            wrappedVaultKeyB64,
+            identityBlobB64,
+          ),
+      );
+      await this.finishUnlock(res.identity_pub_hex);
+      return true;
+    } catch (err) {
+      this.setState({
+        busy: false,
+        error:
+          err instanceof Error
+            ? `${err.message} You can still unlock with your master passphrase.`
+            : 'Biometric unlock failed. Unlock with your master passphrase.',
+      });
+      return false;
+    }
+  }
+
+  async enableBiometrics(): Promise<{ ok: boolean; error?: string }> {
+    if (!this.state.vaultUnlocked) {
+      return { ok: false, error: 'Vault must be unlocked first.' };
+    }
+    try {
+      const meta = await enrollBiometricPrf((prfSecret, prfSalt, credentialIdB64) =>
+        wasmBridge.wrapVaultKeyWithPrf(prfSecret, prfSalt, credentialIdB64),
+      );
+      await this.db.saveBiometricMeta(meta);
+      this.biometricMeta = meta;
+      this.setState({ biometricEnabled: true, error: null });
+      return { ok: true };
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Failed to enable biometric unlock.';
+      return { ok: false, error: msg };
+    }
+  }
+
+  async disableBiometrics(): Promise<void> {
+    await this.db.clearBiometricMeta();
+    this.biometricMeta = null;
+    this.setState({ biometricEnabled: false });
   }
 
   lockVault(): void {

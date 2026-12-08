@@ -94,12 +94,37 @@ export function ChatScreen({ state, store }: Props): JSX.Element {
 
     if (forceScrollNextRef.current || isNearBottomRef.current) {
       el.scrollTop = el.scrollHeight;
+      requestAnimationFrame(() => {
+        if (listRef.current) {
+          listRef.current.scrollTop = listRef.current.scrollHeight;
+        }
+      });
       forceScrollNextRef.current = false;
       setHasNewBelow(false);
     } else if (grew) {
       setHasNewBelow(true);
     }
-  }, [messages.length]);
+  }, [session?.sessionId, messages.length]);
+
+  // Keep chat pinned to latest message when mobile virtual keyboard resizes viewport
+  useEffect(() => {
+    const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+    if (!vv) return;
+    const handleViewportResize = () => {
+      if (isNearBottomRef.current && listRef.current) {
+        listRef.current.scrollTop = listRef.current.scrollHeight;
+        requestAnimationFrame(() => {
+          if (isNearBottomRef.current && listRef.current) {
+            listRef.current.scrollTop = listRef.current.scrollHeight;
+          }
+        });
+      }
+    };
+    vv.addEventListener('resize', handleViewportResize);
+    return () => {
+      vv.removeEventListener('resize', handleViewportResize);
+    };
+  }, []);
 
   const handleScroll = () => {
     const el = listRef.current;

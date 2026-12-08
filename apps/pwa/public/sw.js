@@ -1,5 +1,5 @@
 /* SEC9 PWA Static Asset Cache — strictly static shell only (zero keys, zero WS). */
-const CACHE_NAME = 'sec9-static-v0.3.0';
+const CACHE_NAME = 'sec9-static-v0.3.1';
 const STATIC_EXT_RE = /\.(html|js|css|wasm|png|webmanifest)$/i;
 
 self.addEventListener('install', (event) => {

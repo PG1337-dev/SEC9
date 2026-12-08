@@ -142,6 +142,11 @@ struct InitVaultResponse {
 }
 
 #[derive(Serialize)]
+struct UnlockBiometricResponse {
+    identity_pub_hex: String,
+}
+
+#[derive(Serialize)]
 struct CreateInviteResponse {
     invite_token: String,
     rdv_read_cap_hex: String,
@@ -299,6 +304,80 @@ pub fn init_or_unlock_vault(
         identity_pub_hex,
         is_new,
     })
+}
+
+/// Wraps the currently unlocked `VaultKey` using a WebAuthn PRF output (`Uint8Array`).
+/// The `VaultKey` never leaves WASM linear memory in plaintext.
+#[wasm_bindgen]
+pub fn wrap_vault_key_with_prf(
+    mut prf_secret: Vec<u8>,
+    prf_salt: &[u8],
+    credential_id_b64: &str,
+) -> Result<String, JsValue> {
+    let res = with_vault(|rt| {
+        let mut rng = OsRng;
+        let wrapped = vault::wrap_vault_key_with_prf(
+            &rt.vault_key,
+            &prf_secret,
+            prf_salt,
+            credential_id_b64,
+            &mut rng,
+        )?;
+        Ok(STANDARD.encode(wrapped))
+    });
+    prf_secret.zeroize();
+    res
+}
+
+/// Unlocks an existing vault using a WebAuthn PRF output (`Uint8Array`) and wrapped `VaultKey`.
+#[wasm_bindgen]
+pub fn unlock_vault_with_prf(
+    mut prf_secret: Vec<u8>,
+    prf_salt: &[u8],
+    credential_id_b64: &str,
+    wrapped_vault_key_b64: &str,
+    identity_blob_b64: &str,
+) -> Result<String, JsValue> {
+    let wrapped_raw = STANDARD
+        .decode(wrapped_vault_key_b64.trim())
+        .map_err(|_| to_js_err(CryptoError::InvalidFormat("invalid wrapped_vault_key_b64")));
+
+    let unwrap_res = wrapped_raw.and_then(|blob| {
+        vault::unwrap_vault_key_with_prf(&blob, &prf_secret, prf_salt, credential_id_b64)
+            .map_err(to_js_err)
+    });
+    prf_secret.zeroize();
+
+    let vault_key = unwrap_res?;
+
+    let raw_id = STANDARD
+        .decode(identity_blob_b64.trim())
+        .map_err(|_| to_js_err(CryptoError::InvalidFormat("invalid identity_blob_b64")))?;
+    let mut sk_bytes = vault::decrypt_record(&vault_key, IDENTITY_STORE, IDENTITY_KEY, &raw_id)
+        .map_err(to_js_err)?;
+    if sk_bytes.len() != 32 {
+        sk_bytes.zeroize();
+        return Err(to_js_err(CryptoError::InvalidLength {
+            expected: 32,
+            actual: sk_bytes.len(),
+        }));
+    }
+    let mut arr = [0u8; 32];
+    arr.copy_from_slice(&sk_bytes);
+    sk_bytes.zeroize();
+    let identity_sk = SigningKey::from_bytes(&arr);
+    arr.zeroize();
+
+    let identity_pub_hex = hex::encode(identity_sk.verifying_key().to_bytes());
+
+    VAULT.with(|cell| {
+        *cell.borrow_mut() = Some(VaultRuntime {
+            vault_key,
+            identity_sk,
+        });
+    });
+
+    encode_json(&UnlockBiometricResponse { identity_pub_hex })
 }
 
 /// Immediately zeroizes `VaultKey` and `Ed25519` identity keypair from WASM memory.

@@ -5,6 +5,8 @@
 
 export type PlatformKind = 'extension' | 'pwa';
 
+export type PwaInstallOutcome = 'accepted' | 'dismissed' | 'unavailable';
+
 export interface PlatformAdapter {
   kind: PlatformKind;
   getVersion(): string;
@@ -12,15 +14,21 @@ export interface PlatformAdapter {
   clearUnreadBadge(): void;
   isIosNonStandalone(): boolean;
   requestPersistentStorage(): void;
+  canInstallPwa?: () => boolean;
+  promptInstallPwa?: () => Promise<PwaInstallOutcome>;
+  onInstallAvailabilityChange?: (listener: () => void) => () => void;
 }
 
 const DEFAULT_ADAPTER: PlatformAdapter = {
   kind: 'pwa',
-  getVersion: () => '0.3.0',
+  getVersion: () => '0.3.1',
   setUnreadBadge: () => {},
   clearUnreadBadge: () => {},
   isIosNonStandalone: () => false,
   requestPersistentStorage: () => {},
+  canInstallPwa: () => false,
+  promptInstallPwa: async () => 'unavailable',
+  onInstallAvailabilityChange: () => () => {},
 };
 
 let activeAdapter: PlatformAdapter = DEFAULT_ADAPTER;

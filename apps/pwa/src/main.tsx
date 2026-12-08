@@ -5,7 +5,33 @@ import {
   extractInviteToken,
   setPlatformAdapter,
   type PlatformAdapter,
+  type PwaInstallOutcome,
 } from '@sec9/app';
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt(): Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+let deferredInstallPrompt: BeforeInstallPromptEvent | null = null;
+const installListeners = new Set<() => void>();
+
+function notifyInstallListeners(): void {
+  for (const fn of installListeners) {
+    fn();
+  }
+}
+
+window.addEventListener('beforeinstallprompt', (ev) => {
+  ev.preventDefault();
+  deferredInstallPrompt = ev as BeforeInstallPromptEvent;
+  notifyInstallListeners();
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  notifyInstallListeners();
+});
 
 type BadgingNavigator = Navigator & {
   setAppBadge?: (contents?: number) => Promise<void>;
@@ -30,7 +56,7 @@ function detectIosNonStandalone(): boolean {
 
 const pwaPlatform: PlatformAdapter = {
   kind: 'pwa',
-  getVersion: () => '0.3.0',
+  getVersion: () => '0.3.1',
   setUnreadBadge(count: number): void {
     const nav = navigator as BadgingNavigator;
     if (count > 0) {
@@ -65,6 +91,28 @@ const pwaPlatform: PlatformAdapter = {
     } catch {
       // StorageManager.persist unsupported
     }
+  },
+  canInstallPwa(): boolean {
+    return deferredInstallPrompt !== null;
+  },
+  async promptInstallPwa(): Promise<PwaInstallOutcome> {
+    if (!deferredInstallPrompt) return 'unavailable';
+    const promptEv = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    notifyInstallListeners();
+    try {
+      await promptEv.prompt();
+      const choice = await promptEv.userChoice;
+      return choice.outcome;
+    } catch {
+      return 'dismissed';
+    }
+  },
+  onInstallAvailabilityChange(listener: () => void): () => void {
+    installListeners.add(listener);
+    return () => {
+      installListeners.delete(listener);
+    };
   },
 };
 

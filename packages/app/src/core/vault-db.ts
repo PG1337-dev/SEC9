@@ -1,4 +1,5 @@
 import type {
+  BiometricMeta,
   ChannelSession,
   ChatMessage,
   OutboxRecord,
@@ -180,6 +181,29 @@ export class VaultDB {
     const db = await this.open();
     const tx = db.transaction(STORES.META, 'readwrite');
     tx.objectStore(STORES.META).put({ key: 'preferences', value: prefs });
+    await txDone(tx);
+  }
+
+  async getBiometricMeta(): Promise<BiometricMeta | null> {
+    const db = await this.open();
+    const tx = db.transaction(STORES.META, 'readonly');
+    const row = (await requestToPromise(
+      tx.objectStore(STORES.META).get('biometric'),
+    )) as StoredMetaRow | undefined;
+    return row && row.value ? (row.value as BiometricMeta) : null;
+  }
+
+  async saveBiometricMeta(meta: BiometricMeta): Promise<void> {
+    const db = await this.open();
+    const tx = db.transaction(STORES.META, 'readwrite');
+    tx.objectStore(STORES.META).put({ key: 'biometric', value: meta });
+    await txDone(tx);
+  }
+
+  async clearBiometricMeta(): Promise<void> {
+    const db = await this.open();
+    const tx = db.transaction(STORES.META, 'readwrite');
+    tx.objectStore(STORES.META).delete('biometric');
     await txDone(tx);
   }
 

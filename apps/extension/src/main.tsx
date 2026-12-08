@@ -7,9 +7,9 @@ const extensionPlatform: PlatformAdapter = {
   kind: 'extension',
   getVersion(): string {
     try {
-      return chrome.runtime?.getManifest?.().version || '0.3.0';
+      return chrome.runtime?.getManifest?.().version || '0.3.1';
     } catch {
-      return '0.3.0';
+      return '0.3.1';
     }
   },
   setUnreadBadge(count: number): void {

@@ -1,5 +1,5 @@
 import type { JSX } from 'preact';
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { getPlatform } from '../../core/platform';
 import { MIN_PASSPHRASE_LENGTH, type AppState, type AppStore } from '../../core/store';
 import { CornerFrame } from '../components/CornerFrame';
@@ -14,10 +14,37 @@ export function LockScreen({ state, store }: Props): JSX.Element {
   const [passphrase, setPassphrase] = useState('');
   const [confirmPassphrase, setConfirmPassphrase] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
+  const [bioUnlocking, setBioUnlocking] = useState(false);
+  const [canInstall, setCanInstall] = useState(() => getPlatform().canInstallPwa?.() ?? false);
   const passphraseRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const platform = getPlatform();
+    setCanInstall(platform.canInstallPwa?.() ?? false);
+    return platform.onInstallAvailabilityChange?.(() => {
+      setCanInstall(platform.canInstallPwa?.() ?? false);
+    });
+  }, []);
 
   const isNew = !state.hasExistingVault;
   const showIosWarning = isNew && getPlatform().isIosNonStandalone();
+  const showBiometric = !isNew && state.biometricSupported && state.biometricEnabled;
+
+  const handleBiometricUnlock = async () => {
+    setLocalError(null);
+    store.clearError();
+    setBioUnlocking(true);
+    try {
+      await store.unlockVaultWithBiometrics();
+    } finally {
+      setBioUnlocking(false);
+    }
+  };
+
+  const handleInstallApp = async () => {
+    await getPlatform().promptInstallPwa?.();
+    setCanInstall(getPlatform().canInstallPwa?.() ?? false);
+  };
 
   const handleSubmit = async (ev: Event) => {
     ev.preventDefault();
@@ -92,7 +119,11 @@ export function LockScreen({ state, store }: Props): JSX.Element {
             marginBottom: '12px',
           }}
         >
-          {isNew ? 'INITIALIZE NEW VAULT' : 'VAULT LOCKED · ENTER PASSPHRASE'}
+          {isNew
+            ? 'INITIALIZE NEW VAULT'
+            : showBiometric
+              ? 'VAULT LOCKED'
+              : 'VAULT LOCKED · ENTER PASSPHRASE'}
         </div>
 
         {showIosWarning && (
@@ -103,6 +134,31 @@ export function LockScreen({ state, store }: Props): JSX.Element {
         )}
 
         {errorText && <div class="error-banner">{errorText}</div>}
+
+        {showBiometric && (
+          <div style={{ marginBottom: '12px' }}>
+            <button
+              type="button"
+              class="btn btn-primary"
+              disabled={state.busy}
+              onClick={() => void handleBiometricUnlock()}
+              style={{ width: '100%', padding: '10px 12px' }}
+            >
+              {bioUnlocking ? 'VERIFYING BIOMETRICS…' : 'UNLOCK WITH BIOMETRICS'}
+            </button>
+            <div
+              style={{
+                textAlign: 'center',
+                fontSize: '9px',
+                color: 'var(--text-muted)',
+                letterSpacing: '0.1em',
+                marginTop: '10px',
+              }}
+            >
+              OR ENTER MASTER PASSPHRASE
+            </div>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <div>
@@ -119,7 +175,7 @@ export function LockScreen({ state, store }: Props): JSX.Element {
               value={passphrase}
               onInput={(e) => setPassphrase((e.target as HTMLInputElement).value)}
               disabled={state.busy}
-              autoFocus
+              autoFocus={!showBiometric}
             />
           </div>
 
@@ -143,17 +199,28 @@ export function LockScreen({ state, store }: Props): JSX.Element {
 
           <button
             type="submit"
-            class="btn btn-primary"
+            class={showBiometric ? 'btn' : 'btn btn-primary'}
             disabled={state.busy || passphrase.length === 0}
             style={{ width: '100%', padding: '9px 12px', marginTop: '4px' }}
           >
-            {state.busy
+            {state.busy && !bioUnlocking
               ? 'DERIVING KEY (ARGON2ID)…'
               : isNew
                 ? 'CREATE & UNLOCK VAULT'
                 : 'UNLOCK VAULT'}
           </button>
         </form>
+
+        {canInstall && (
+          <button
+            type="button"
+            class="btn"
+            onClick={() => void handleInstallApp()}
+            style={{ width: '100%', padding: '8px 12px', marginTop: '10px' }}
+          >
+            + INSTALL SEC9 APP TO HOME SCREEN
+          </button>
+        )}
 
         <div
           style={{

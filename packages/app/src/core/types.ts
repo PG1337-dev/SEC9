@@ -37,6 +37,13 @@ export interface VaultMeta {
   identityPubHex: string;
 }
 
+export interface BiometricMeta {
+  credentialIdB64: string;
+  prfSaltB64: string;
+  wrappedVaultKeyB64: string;
+  enabledAt: number;
+}
+
 export interface ChannelSession {
   sessionId: string;
   alias: string;
