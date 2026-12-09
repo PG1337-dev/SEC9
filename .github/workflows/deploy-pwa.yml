@@ -1,0 +1,43 @@
+name: Deploy PWA (Cloudflare Pages)
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy-pwa:
+    name: Build WASM + PWA & Deploy to chat.sec9.app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install wasm-pack
+        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+
+      - name: Install JS dependencies
+        run: npm ci
+
+      - name: Build WASM & PWA bundle
+        env:
+          VITE_DEFAULT_RELAY_URL: wss://relay.sec9.app/ws
+        run: make pwa
+
+      - name: Deploy apps/pwa/dist to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy apps/pwa/dist --project-name=sec9-pwa --branch=main
