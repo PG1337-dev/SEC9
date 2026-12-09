@@ -214,10 +214,16 @@ test('Extension <-> Mobile PWA full PQ E2E: handshake, Safety Number, reply/quot
     await alice.keyboard.press('Escape');
     await expect(alice.getByText('BOB_E2E')).toBeVisible();
 
-    // 5. Bidirectional encrypted chat + Reply/Quote + click-to-jump highlight
+    // 5. Bidirectional encrypted chat + Reply/Quote (dblclick + button) + click-to-jump highlight
     await alice.locator('.chat-input').fill('Hello from Extension E2E!');
     await alice.locator('.chat-input').press('Enter');
     await expect(bob.getByText('Hello from Extension E2E!')).toBeVisible();
+
+    // Verify double-click opens reply bar and Esc cancels it cleanly
+    await bob.locator('.msg-item').first().dblclick();
+    await expect(bob.locator('.reply-bar')).toBeVisible();
+    await bob.keyboard.press('Escape');
+    await expect(bob.locator('.reply-bar')).toHaveCount(0);
 
     await bob.locator('.msg-reply-btn').first().click();
     await expect(bob.locator('.reply-bar')).toBeVisible();

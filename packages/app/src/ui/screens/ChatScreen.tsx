@@ -26,6 +26,8 @@ const STICKY_THRESHOLD_PX = 60;
 const MIN_TEXTAREA_PX = 34;
 const MAX_TEXTAREA_PX = 96;
 const HIGHLIGHT_DURATION_MS = 650;
+const SWIPE_TRIGGER_PX = 48;
+const SWIPE_MAX_PX = 64;
 
 function formatTime(ts: number): string {
   const d = new Date(ts);
@@ -39,11 +41,24 @@ export function ChatScreen({ state, store }: Props): JSX.Element {
   const [hasNewBelow, setHasNewBelow] = useState(false);
   const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
   const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
+  const [swipeUi, setSwipeUi] = useState<{ id: string; offset: number } | null>(null);
 
   const listRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const replyTargetRef = useRef<ReplyTarget | null>(null);
+  replyTargetRef.current = replyTarget;
   const msgNodesRef = useRef<Map<string, HTMLDivElement>>(new Map());
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const swipeRef = useRef<{
+    id: string;
+    senderLabel: string;
+    rawText: string;
+    startX: number;
+    startY: number;
+    offset: number;
+    active: boolean;
+    cancelled: boolean;
+  } | null>(null);
   const isNearBottomRef = useRef(true);
   const forceScrollNextRef = useRef(true);
   const prevCountRef = useRef(0);
@@ -72,16 +87,16 @@ export function ChatScreen({ state, store }: Props): JSX.Element {
 
   // Capture-phase Esc cancels active reply without closing the chat
   useEffect(() => {
-    if (!replyTarget) return;
     const handleEsc = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') {
+      if (ev.key === 'Escape' && replyTargetRef.current !== null) {
         ev.preventDefault();
+        replyTargetRef.current = null;
         setReplyTarget(null);
       }
     };
     window.addEventListener('keydown', handleEsc, true);
     return () => window.removeEventListener('keydown', handleEsc, true);
-  }, [replyTarget]);
+  }, []);
 
   // Sticky-scroll: scroll down only if near bottom or after own send / initial open
   useEffect(() => {
@@ -186,13 +201,85 @@ export function ChatScreen({ state, store }: Props): JSX.Element {
   const startReply = (msgId: string, senderLabel: string, rawText: string) => {
     const { body } = parseQuotedMessage(rawText);
     const snippet = buildQuoteSnippet(rawText);
-    setReplyTarget({
+    const next: ReplyTarget = {
       id: msgId,
       senderLabel,
       snippet,
       rawBody: body,
-    });
+    };
+    replyTargetRef.current = next;
+    setReplyTarget(next);
     inputRef.current?.focus();
+  };
+
+  const handleMsgTouchStart = (
+    ev: TouchEvent,
+    msgId: string,
+    senderLabel: string,
+    rawText: string,
+  ) => {
+    if (ev.touches.length !== 1) return;
+    const t = ev.touches[0];
+    swipeRef.current = {
+      id: msgId,
+      senderLabel,
+      rawText,
+      startX: t.clientX,
+      startY: t.clientY,
+      offset: 0,
+      active: false,
+      cancelled: false,
+    };
+  };
+
+  const handleMsgTouchMove = (ev: TouchEvent) => {
+    const s = swipeRef.current;
+    if (!s || s.cancelled || ev.touches.length !== 1) return;
+    const t = ev.touches[0];
+    const dx = t.clientX - s.startX;
+    const dy = t.clientY - s.startY;
+
+    if (!s.active) {
+      if (Math.abs(dy) > 12 && Math.abs(dy) >= Math.abs(dx)) {
+        s.cancelled = true;
+        return;
+      }
+      if (dx < -10 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        s.active = true;
+      } else {
+        return;
+      }
+    }
+
+    const offset = Math.max(-SWIPE_MAX_PX, Math.min(0, dx));
+    s.offset = offset;
+    setSwipeUi({ id: s.id, offset });
+  };
+
+  const handleMsgTouchEnd = () => {
+    const s = swipeRef.current;
+    swipeRef.current = null;
+    setSwipeUi(null);
+    if (s && s.active && s.offset <= -SWIPE_TRIGGER_PX) {
+      try {
+        navigator.vibrate?.(12);
+      } catch {
+        // Vibration API unsupported
+      }
+      startReply(s.id, s.senderLabel, s.rawText);
+    }
+  };
+
+  const handleMsgDblClick = (
+    ev: MouseEvent,
+    msgId: string,
+    senderLabel: string,
+    rawText: string,
+  ) => {
+    const target = ev.target as HTMLElement | null;
+    if (target?.closest('button')) return;
+    window.getSelection()?.removeAllRanges();
+    startReply(msgId, senderLabel, rawText);
   };
 
   const handleSend = async () => {
@@ -296,6 +383,16 @@ export function ChatScreen({ state, store }: Props): JSX.Element {
                   class={`msg-item ${isOut ? 'msg-out' : 'msg-in'}${
                     isHighlighted ? ' msg-highlight' : ''
                   }`}
+                  style={
+                    swipeUi?.id === msg.id
+                      ? { transform: `translateX(${swipeUi.offset}px)`, transition: 'none' }
+                      : undefined
+                  }
+                  onDblClick={(ev) => handleMsgDblClick(ev, msg.id, senderLabel, msg.text)}
+                  onTouchStart={(ev) => handleMsgTouchStart(ev, msg.id, senderLabel, msg.text)}
+                  onTouchMove={handleMsgTouchMove}
+                  onTouchEnd={handleMsgTouchEnd}
+                  onTouchCancel={handleMsgTouchEnd}
                 >
                   <div class="msg-meta">
                     <span>{senderLabel}</span>
