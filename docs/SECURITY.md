@@ -8,4 +8,4 @@ SEC9 uses standard, widely reviewed cryptographic primitives (`ml-kem`, `x25519-
 
 ## Reporting Issues
 
-If you discover a cryptographic or security flaw in the protocol, WASM core, Chrome extension, or Go relay, please open a GitHub Security Advisory or issue with reproduction steps.
+If you discover a cryptographic or security flaw in the protocol, WASM core, Chrome extension, Mobile/Web PWA, or Go relay, please open a GitHub Security Advisory or issue with reproduction steps.

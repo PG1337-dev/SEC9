@@ -6,7 +6,8 @@
 - **Hybrid Post-Quantum KEM:** X25519 (`x25519-dalek`, reject all-zero shared secret per RFC 7748) + ML-KEM-768 (NIST FIPS 203).
 - **KDF & MAC:** HKDF-SHA256, HMAC-SHA256.
 - **Message AEAD:** ChaCha20-Poly1305 with per-message derived `(MessageKey[32] || Nonce[12])`.
-- **Vault At-Rest:** Argon2id (`m = 65536 KiB, t = 3, p = 1`, 16-byte random salt) + XChaCha20-Poly1305 (192-bit CSPRNG nonce) with `AAD = store_name || record_key`.
+- **Vault At-Rest:** Argon2id (`m = 65536 KiB, t = 3, p = 1`, 16-byte random salt) + XChaCha20-Poly1305 (192-bit CSPRNG nonce) with `AAD = store_name || ":" || record_key`.
+- **Optional PWA Biometric Wrapper (WebAuthn PRF):** Derives `bio_kek = HKDF-SHA256(salt = prf_salt[32], IKM = prf_secret[32], info = "SEC9-BIOMETRIC-KEK-v1")` (rejecting all-zero PRF outputs) and wraps the existing `VaultKey` inside WASM with XChaCha20-Poly1305 and `AAD = "vault:bio_wrap:v1:" || credential_id_b64`. The Argon2id master passphrase always remains a valid fallback.
 
 ## 2. 1-Step PQ-Hybrid Invite & Handshake
 
@@ -51,6 +52,7 @@ All hashed/signed transcripts use canonical fixed-length binary encoding (never 
 - `SUB { "type": "sub", "read_caps": ["<hex64>", ...] }`
 - `UNSUB { "type": "unsub", "read_caps": ["<hex64>", ...] }`
 - `PUB { "type": "pub", "to": "<mailbox_hex64>", "msg_id": "<uuid>", "payload": "<base64>" }`
+- `PUB_ACK { "type": "pub_ack", "msg_id": "<uuid>" }` (relay confirms frame was routed or buffered so the sender can clear its local outbox)
 - `MSG { "type": "msg", "to": "<mailbox_hex64>", "msg_id": "<uuid>", "payload": "<base64>" }`
 - `ACK { "type": "ack", "mailbox_id": "<hex64>", "msg_id": "<uuid>" }` (accepted only from a connection authorized via `read_cap` for that `mailbox_id`)
 - `PING` / `PONG`

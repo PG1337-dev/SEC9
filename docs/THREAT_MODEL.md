@@ -25,7 +25,7 @@ Audited against Google Chrome Extension Security Guidelines and OWASP Browser Ex
 | **Least Privilege** | `permissions: ["sidePanel"]`, `host_permissions: []` | Zero access to browsing history, tabs, cookies, or website DOMs |
 | **Anti-Fingerprinting** | No `web_accessible_resources` | Websites cannot probe `chrome-extension://<id>/...` to detect whether SEC9 is installed |
 | **IPC & Origin Isolation** | No `externally_connectable`, no `content_scripts`, no `window.postMessage` / `onMessageExternal` listeners | Untrusted web pages and other extensions cannot send messages into SEC9 |
-| **Minimal Service Worker** | `background.ts` (~23 LoC, 271 B bundled) only registers `sidePanel.setPanelBehavior` | Zero key material, zero WASM, zero network logic in background worker |
+| **Minimal Service Worker** | `background.ts` (~25 LoC, ~350 B bundled) only registers `sidePanel.setPanelBehavior` | Zero key material, zero WASM, zero network logic in background worker |
 | **Strict MV3 CSP** | `default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self' wss: ws://localhost:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none';` | Blocks remote code, external CDNs/fonts, framing/clickjacking, and arbitrary exfiltration; `'self'` in `connect-src` allows local `fetch()` of `crypto_wasm_bg.wasm` |
 | **DOM XSS Prevention** | Plain-text rendering (`{msg.text}`), no `innerHTML` / `dangerouslySetInnerHTML` / `eval` | Peer messages cannot execute JavaScript in the `chrome-extension://` origin |
 | **Memory & Window Lifecycle** | `VaultKey` & private keys live strictly in WASM linear memory (never in `chrome.storage.*` or `localStorage`); wiped via `zeroize` on `LOCK`, `Cmd/Ctrl+Shift+L`, 15m idle, `pagehide`, and `beforeunload`; `navigator.locks` enforces single-writer | Prevents key persistence on disk and concurrent ratchet corruption across Chrome windows |
@@ -46,7 +46,7 @@ SEC9 also ships a hardened Standalone PWA hosted on a dedicated isolated origin 
 
 ---
 
-## 4. Explicit Out-of-Scope / Assumptions (v1–v0.3)
+## 4. Explicit Out-of-Scope / Assumptions (v0.3.x)
 
 1. **Compromised OS / Browser:** Does not protect against keyloggers, rootkits, malicious Chrome profiles, or attached DevTools.
 2. **JS/V8 Heap Residuals:** `zeroize` clears WASM linear memory, but DOM inputs and decrypted strings in V8 heap may persist until garbage collection. Private keys never leave WASM memory.
