@@ -29,11 +29,14 @@ export function InviteScreen({ state, store }: Props): JSX.Element {
 
   const createAliasRef = useRef<HTMLInputElement | null>(null);
   const acceptTokenRef = useRef<HTMLTextAreaElement | null>(null);
+  const acceptSubmitRef = useRef<HTMLButtonElement | null>(null);
+  const prefilledFromLinkRef = useRef(Boolean(state.initialInviteInput));
 
   useEffect(() => {
     if (!state.initialInviteInput) return;
     const incoming = store.consumeInitialInviteInput();
     if (incoming) {
+      prefilledFromLinkRef.current = true;
       setTab('accept');
       setAcceptToken(incoming);
     }
@@ -42,10 +45,15 @@ export function InviteScreen({ state, store }: Props): JSX.Element {
   useEffect(() => {
     if (tab === 'create') {
       createAliasRef.current?.focus();
+    } else if (prefilledFromLinkRef.current) {
+      if (acceptToken.trim().length > 0 && !state.busy) {
+        prefilledFromLinkRef.current = false;
+        acceptSubmitRef.current?.focus();
+      }
     } else {
       acceptTokenRef.current?.focus();
     }
-  }, [tab]);
+  }, [tab, acceptToken, state.busy]);
 
   useEffect(() => {
     if (!createdInvite) return;
@@ -263,7 +271,6 @@ export function InviteScreen({ state, store }: Props): JSX.Element {
                 value={acceptToken}
                 onInput={(e) => setAcceptToken((e.target as HTMLTextAreaElement).value)}
                 disabled={state.busy}
-                autoFocus
               />
             </div>
 
@@ -283,6 +290,7 @@ export function InviteScreen({ state, store }: Props): JSX.Element {
             </div>
 
             <button
+              ref={acceptSubmitRef}
               type="submit"
               class="btn btn-primary"
               disabled={state.busy || acceptToken.trim().length === 0}

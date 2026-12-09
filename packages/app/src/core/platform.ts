@@ -13,6 +13,7 @@ export interface PlatformAdapter {
   setUnreadBadge(count: number): void;
   clearUnreadBadge(): void;
   isIosNonStandalone(): boolean;
+  isStandalone?: () => boolean;
   requestPersistentStorage(): void;
   canInstallPwa?: () => boolean;
   promptInstallPwa?: () => Promise<PwaInstallOutcome>;
@@ -25,6 +26,7 @@ const DEFAULT_ADAPTER: PlatformAdapter = {
   setUnreadBadge: () => {},
   clearUnreadBadge: () => {},
   isIosNonStandalone: () => false,
+  isStandalone: () => false,
   requestPersistentStorage: () => {},
   canInstallPwa: () => false,
   promptInstallPwa: async () => 'unavailable',

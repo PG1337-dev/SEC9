@@ -39,6 +39,15 @@ type BadgingNavigator = Navigator & {
   standalone?: boolean;
 };
 
+function detectStandalone(): boolean {
+  if (typeof navigator === 'undefined' || typeof window === 'undefined') return false;
+  const nav = navigator as BadgingNavigator;
+  return (
+    nav.standalone === true ||
+    window.matchMedia?.('(display-mode: standalone)').matches === true
+  );
+}
+
 function detectIosNonStandalone(): boolean {
   if (typeof navigator === 'undefined' || typeof window === 'undefined') return false;
   const ua = navigator.userAgent || '';
@@ -46,12 +55,7 @@ function detectIosNonStandalone(): boolean {
     /iPad|iPhone|iPod/.test(ua) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (!isIos) return false;
-
-  const nav = navigator as BadgingNavigator;
-  const isStandalone =
-    nav.standalone === true ||
-    window.matchMedia?.('(display-mode: standalone)').matches === true;
-  return !isStandalone;
+  return !detectStandalone();
 }
 
 const pwaPlatform: PlatformAdapter = {
@@ -85,6 +89,7 @@ const pwaPlatform: PlatformAdapter = {
     }
   },
   isIosNonStandalone: detectIosNonStandalone,
+  isStandalone: detectStandalone,
   requestPersistentStorage(): void {
     try {
       void navigator.storage?.persist?.();

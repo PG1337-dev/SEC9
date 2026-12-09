@@ -225,6 +225,21 @@ test('Extension <-> Mobile PWA full PQ E2E: handshake, Safety Number, reply/quot
     await bob.keyboard.press('Escape');
     await expect(bob.locator('.reply-bar')).toHaveCount(0);
 
+    // Verify right-click context menu on desktop (Alice): COPY MESSAGE + Esc dismiss + REPLY
+    await alice.locator('.msg-item').first().click({ button: 'right' });
+    await expect(alice.locator('.msg-context-menu')).toBeVisible();
+    await alice.getByRole('menuitem', { name: /COPY MESSAGE/i }).click();
+    await expect(alice.locator('.msg-context-menu')).toHaveCount(0);
+    expect(await alice.evaluate(() => navigator.clipboard.readText())).toBe(
+      'Hello from Extension E2E!',
+    );
+
+    await alice.locator('.msg-item').first().click({ button: 'right' });
+    await expect(alice.locator('.msg-context-menu')).toBeVisible();
+    await alice.keyboard.press('Escape');
+    await expect(alice.locator('.msg-context-menu')).toHaveCount(0);
+    await expect(alice.locator('.chat-input')).toBeVisible();
+
     await bob.locator('.msg-reply-btn').first().click();
     await expect(bob.locator('.reply-bar')).toBeVisible();
     await bob.locator('.chat-input').fill('Reply from Mobile PWA!');
@@ -293,10 +308,11 @@ test('PWA v0.3.1: Biometrics UI, beforeinstallprompt, Lock/Unlock & security edg
     // Create vault cleanly
     await createVault(page, 'pwa-edge-pass');
 
-    // Settings: Biometric PRF section + version + invalid relay rejection
+    // Settings: Biometric PRF section + Install fallback hint + version + invalid relay rejection
     await page.getByRole('button', { name: 'Settings' }).click();
     await expect(page.getByText(/BIOMETRIC UNLOCK \(WEBAUTHN PRF\)/i)).toBeVisible();
     await expect(page.getByRole('button', { name: /^ENABLE$/i })).toBeVisible();
+    await expect(page.getByText(/Menu \(⋮\) → Install app/i)).toBeVisible();
     await expect(page.getByText(/SEC9 v0\.3\.1/)).toBeVisible();
 
     await page.locator('#relay-url').fill('ws://evil.example/ws');

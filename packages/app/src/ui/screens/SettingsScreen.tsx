@@ -251,7 +251,7 @@ export function SettingsScreen({ state, store }: Props): JSX.Element {
           </section>
         )}
 
-        {canInstall && (
+        {canInstall ? (
           <section>
             <div class="field-label">INSTALL APP</div>
             <button
@@ -263,6 +263,27 @@ export function SettingsScreen({ state, store }: Props): JSX.Element {
               + INSTALL SEC9 APP TO HOME SCREEN
             </button>
           </section>
+        ) : (
+          getPlatform().kind === 'pwa' &&
+          !(getPlatform().isStandalone?.() ?? false) && (
+            <section>
+              <div class="field-label">INSTALL APP</div>
+              <div
+                style={{
+                  padding: '8px 12px',
+                  background: 'var(--bg-surface)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: '3px',
+                  fontSize: '10px',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                {getPlatform().isIosNonStandalone()
+                  ? 'Safari: tap Share → Add to Home Screen'
+                  : 'Chrome: open in Chrome → Menu (⋮) → Install app'}
+              </div>
+            </section>
+          )
         )}
 
         <section>

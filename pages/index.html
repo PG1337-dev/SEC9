@@ -267,7 +267,15 @@
       sizeEl.textContent = (new TextEncoder().encode(rawHash).length / 1024).toFixed(1) + ' KB';
 
       const pwaInviteBtn = document.getElementById('open-pwa-invite-btn');
-      if (pwaInviteBtn) pwaInviteBtn.setAttribute('href', 'https://chat.sec9.app/#' + encodeURIComponent(rawHash));
+      if (pwaInviteBtn) {
+        pwaInviteBtn.setAttribute('href', 'https://chat.sec9.app/#' + encodeURIComponent(rawHash));
+        if (isMobile && copyBtn && copyBtn.parentNode) {
+          pwaInviteBtn.classList.remove('btn-ghost');
+          pwaInviteBtn.textContent = 'OPEN IN SEC9 MOBILE APP';
+          copyBtn.classList.add('btn-ghost');
+          copyBtn.parentNode.insertBefore(pwaInviteBtn, copyBtn);
+        }
+      }
 
       landing.classList.add('hidden');
       invite.classList.remove('hidden');

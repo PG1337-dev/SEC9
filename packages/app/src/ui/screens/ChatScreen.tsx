@@ -42,11 +42,21 @@ export function ChatScreen({ state, store }: Props): JSX.Element {
   const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
   const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
   const [swipeUi, setSwipeUi] = useState<{ id: string; offset: number } | null>(null);
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    msgId: string;
+    senderLabel: string;
+    rawText: string;
+    plainBody: string;
+  } | null>(null);
 
   const listRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const replyTargetRef = useRef<ReplyTarget | null>(null);
   replyTargetRef.current = replyTarget;
+  const contextMenuRef = useRef<typeof contextMenu>(null);
+  contextMenuRef.current = contextMenu;
   const msgNodesRef = useRef<Map<string, HTMLDivElement>>(new Map());
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const swipeRef = useRef<{
@@ -73,6 +83,7 @@ export function ChatScreen({ state, store }: Props): JSX.Element {
     prevCountRef.current = 0;
     setHasNewBelow(false);
     setReplyTarget(null);
+    setContextMenu(null);
     setHighlightedMsgId(null);
     inputRef.current?.focus();
   }, [session?.sessionId]);
@@ -85,10 +96,17 @@ export function ChatScreen({ state, store }: Props): JSX.Element {
     };
   }, []);
 
-  // Capture-phase Esc cancels active reply without closing the chat
+  // Capture-phase Esc closes context menu first, then cancels active reply without closing chat
   useEffect(() => {
     const handleEsc = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape' && replyTargetRef.current !== null) {
+      if (ev.key !== 'Escape') return;
+      if (contextMenuRef.current !== null) {
+        ev.preventDefault();
+        contextMenuRef.current = null;
+        setContextMenu(null);
+        return;
+      }
+      if (replyTargetRef.current !== null) {
         ev.preventDefault();
         replyTargetRef.current = null;
         setReplyTarget(null);
@@ -97,6 +115,22 @@ export function ChatScreen({ state, store }: Props): JSX.Element {
     window.addEventListener('keydown', handleEsc, true);
     return () => window.removeEventListener('keydown', handleEsc, true);
   }, []);
+
+  // Dismiss context menu on outside pointerdown or window blur
+  useEffect(() => {
+    if (!contextMenu) return;
+    const handleDismiss = (ev: Event) => {
+      const target = ev.target as HTMLElement | null;
+      if (target?.closest('.msg-context-menu')) return;
+      setContextMenu(null);
+    };
+    window.addEventListener('pointerdown', handleDismiss, true);
+    window.addEventListener('blur', handleDismiss);
+    return () => {
+      window.removeEventListener('pointerdown', handleDismiss, true);
+      window.removeEventListener('blur', handleDismiss);
+    };
+  }, [contextMenu]);
 
   // Sticky-scroll: scroll down only if near bottom or after own send / initial open
   useEffect(() => {
@@ -142,6 +176,10 @@ export function ChatScreen({ state, store }: Props): JSX.Element {
   }, []);
 
   const handleScroll = () => {
+    if (contextMenuRef.current !== null) {
+      contextMenuRef.current = null;
+      setContextMenu(null);
+    }
     const el = listRef.current;
     if (!el) return;
     const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
@@ -282,6 +320,35 @@ export function ChatScreen({ state, store }: Props): JSX.Element {
     startReply(msgId, senderLabel, rawText);
   };
 
+  const handleMsgContextMenu = (
+    ev: MouseEvent,
+    msgId: string,
+    senderLabel: string,
+    rawText: string,
+    plainBody: string,
+  ) => {
+    // Preserve native browser Copy menu when the user has highlighted text
+    const selected = window.getSelection()?.toString().trim();
+    if (selected) return;
+
+    ev.preventDefault();
+    const MENU_W = 168;
+    const MENU_H = 74;
+    const PAD = 8;
+    const x = Math.max(PAD, Math.min(ev.clientX, window.innerWidth - MENU_W - PAD));
+    const y = Math.max(PAD, Math.min(ev.clientY, window.innerHeight - MENU_H - PAD));
+    setContextMenu({ x, y, msgId, senderLabel, rawText, plainBody });
+  };
+
+  const handleCopyMessage = async (text: string) => {
+    setContextMenu(null);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Clipboard API may be blocked in non-focused contexts
+    }
+  };
+
   const handleSend = async () => {
     const text = draft.trim();
     if (!text) return;
@@ -389,6 +456,9 @@ export function ChatScreen({ state, store }: Props): JSX.Element {
                       : undefined
                   }
                   onDblClick={(ev) => handleMsgDblClick(ev, msg.id, senderLabel, msg.text)}
+                  onContextMenu={(ev) =>
+                    handleMsgContextMenu(ev, msg.id, senderLabel, msg.text, parsed.body)
+                  }
                   onTouchStart={(ev) => handleMsgTouchStart(ev, msg.id, senderLabel, msg.text)}
                   onTouchMove={handleMsgTouchMove}
                   onTouchEnd={handleMsgTouchEnd}
@@ -400,11 +470,12 @@ export function ChatScreen({ state, store }: Props): JSX.Element {
                       <button
                         type="button"
                         class="msg-reply-btn"
-                        title="Reply"
+                        title="Reply (double-click or right-click)"
                         aria-label="Reply to message"
                         onClick={() => startReply(msg.id, senderLabel, msg.text)}
                       >
-                        ↩
+                        <span aria-hidden="true">↩</span>
+                        <span class="msg-reply-label">REPLY</span>
                       </button>
                       <span>
                         {formatTime(msg.timestamp)}
@@ -444,6 +515,38 @@ export function ChatScreen({ state, store }: Props): JSX.Element {
           >
             ↓ NEW
           </button>
+        )}
+
+        {contextMenu && (
+          <div
+            class="msg-context-menu"
+            role="menu"
+            aria-label="Message actions"
+            style={{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }}
+          >
+            <button
+              type="button"
+              role="menuitem"
+              class="msg-context-item"
+              onClick={() => {
+                const target = contextMenu;
+                setContextMenu(null);
+                startReply(target.msgId, target.senderLabel, target.rawText);
+              }}
+            >
+              <span>↩</span>
+              <span>REPLY</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              class="msg-context-item"
+              onClick={() => void handleCopyMessage(contextMenu.plainBody)}
+            >
+              <span>⧉</span>
+              <span>COPY MESSAGE</span>
+            </button>
+          </div>
         )}
       </div>
 
